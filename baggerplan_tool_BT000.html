@@ -76,9 +76,15 @@ svg text{fill:var(--ts);font:11px 'JetBrains Mono',monospace}
       <label>Token <input id="fsTok" type="password" size="16" autocomplete="off"></label>
       <label>Client ID <input id="fsCid" size="14"></label>
       <label>Portal <input id="fsPor" value="https://www.arcgis.com" size="22"></label>
-      <button class="pri" id="bFs">Laad uit AGOL</button>
     </div>
-    <p class="note" id="fsMsg" style="margin-top:8px">Vul bij 1 het projectnummer in (of meerdere, gescheiden door komma’s) en laad de laag. Is de service afgeschermd, plak dan een token of vul een Client ID in voor aanmelden via een venster (de pagina-URL moet als redirect-URI bij die app staan). Lengte komt uit <span class="mono">Lengte_legger_gehele_traject_m1</span>, breedte uit oppervlakte ÷ lengte (anders de legger-breedte).</p>
+    <div class="row" style="margin-top:9px">
+      <button id="bFsProjects">Haal projectnummers op</button>
+      <label>Kies projectnummer
+        <select id="fsProject" style="min-width:220px" disabled><option value="">Haal eerst de projectnummers op</option></select>
+      </label>
+      <button class="pri" id="bFs">Laad gekozen project</button>
+    </div>
+    <p class="note" id="fsMsg" style="margin-top:8px">Eerst worden alleen de unieke projectnummers opgehaald (zonder waterlopen of geometrie). Kies daarna een projectnummer en laad alleen de waterlopen van dat project. Is de service afgeschermd, plak dan een token of vul een Client ID in voor aanmelden via een venster (de pagina-URL moet als redirect-URI bij die app staan). Lengte komt uit <span class="mono">Lengte_legger_gehele_traject_m1</span>, breedte uit oppervlakte ÷ lengte (anders de legger-breedte).</p>
   </div>
 
   <div class="card noprint">
@@ -228,7 +234,7 @@ $('#proj').addEventListener('change',()=>{
 ['sRef','sOver','sJf','sOntv','sMode'].forEach(i=>$('#'+i).addEventListener('input',render));
 
 /* ---- ArcGIS Online feature service ---- */
-let TOK='';
+let TOK='',FS_PROJECT_FIELD_TYPE='';
 function fsMsg(t,bad){const e=$('#fsMsg');e.textContent=t;e.style.color=bad?'var(--er)':''}
 async function fsReq(url,params){
   const p=new URLSearchParams(Object.assign({f:'json'},params));const t=TOK||$('#fsTok').value.trim();if(t)p.set('token',t);
@@ -244,31 +250,64 @@ function fsLogin(){
     window.addEventListener('message',on);
   });
 }
-async function fsLoad(){
-  const url=$('#fsUrl').value.trim();
+async function fsReqAuth(url,params){
+  try{return await fsReq(url,params)}
+  catch(e){if((e.code===498||e.code===499)&&!TOK){await fsLogin();return await fsReq(url,params)}throw e}
+}
+function fsSqlValue(value,type){
+  if(['esriFieldTypeSmallInteger','esriFieldTypeInteger','esriFieldTypeSingle','esriFieldTypeDouble'].includes(type)){
+    const n=Number(value);if(!Number.isFinite(n))throw new Error('Het gekozen projectnummer is geen geldig getal voor het ingestelde projectveld.');return String(n);
+  }
+  return "'"+String(value).replace(/'/g,"''")+"'";
+}
+async function fsLoadProjects(){
+  const url=$('#fsUrl').value.trim(),fld=$('#fsFld').value.trim()||'Project_NR';
   if(!/\/FeatureServer\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> (de laag zelf).',true);return}
-  const fld=$('#fsFld').value.trim()||'Project_NR',ps=$('#proj').value.split(/[,;]+/).map(s=>s.trim()).filter(Boolean);
-  const where=ps.length?`${fld} IN (${ps.map(p=>"'"+p.replace(/'/g,"''")+"'").join(',')})`:'1=1';
-  fsMsg('Laden…');
+  fsMsg('Unieke projectnummers ophalen…');
+  try{
+    let vals=[],off=0,fieldInfo=null;
+    for(let n=0;n<60;n++){
+      const q={where:'1=1',outFields:fld,returnGeometry:'false',returnDistinctValues:'true',orderByFields:fld,resultOffset:off,resultRecordCount:1000};
+      const j=await fsReqAuth(url,q);
+      fieldInfo=fieldInfo||(j.fields||[]).find(f=>f.name.toLowerCase()===fld.toLowerCase());
+      vals=vals.concat((j.features||[]).map(f=>f.attributes[fld]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!==''));
+      off=vals.length;
+      if(!j.exceededTransferLimit||!(j.features||[]).length)break;
+    }
+    const unique=[...new Map(vals.map(v=>[String(v),v])).values()].sort((a,b)=>String(a).localeCompare(String(b),'nl',{numeric:true}));
+    if(!unique.length){fsMsg('Geen projectnummers gevonden in veld '+fld+'. Controleer het projectveld.',true);return}
+    FS_PROJECT_FIELD_TYPE=fieldInfo?.type||'';
+    const sel=$('#fsProject');sel.innerHTML='<option value="">-- Kies een projectnummer --</option>'+unique.map(v=>`<option value="${esc(String(v))}">${esc(String(v))}</option>`).join('');
+    sel.disabled=false;
+    fsMsg(`${unique.length} unieke projectnummers gevonden. Er zijn nog geen waterlopen geladen.`);
+  }catch(e){fsMsg('Projectnummers ophalen mislukt: '+e.message+(/fetch|Failed|Network/i.test(e.message)?' (controleer de verbinding met ArcGIS Online.)':''),true)}
+}
+async function fsLoad(){
+  const url=$('#fsUrl').value.trim(),fld=$('#fsFld').value.trim()||'Project_NR',project=$('#fsProject').value;
+  if(!/\/FeatureServer\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> (de laag zelf).',true);return}
+  if(!project){fsMsg('Kies eerst een projectnummer uit de keuzelijst.',true);return}
+  let where;try{where=`${fld} = ${fsSqlValue(project,FS_PROJECT_FIELD_TYPE)}`}catch(e){fsMsg(e.message,true);return}
+  fsMsg('Waterlopen van project '+project+' laden…');
   try{
     let feats=[],fields=null,off=0;
     for(let n=0;n<60;n++){
-      const q={where,outFields:'*',returnGeometry:'false',resultOffset:off,resultRecordCount:1000};let j;
-      try{j=await fsReq(url,q)}catch(e){if((e.code===498||e.code===499)&&!TOK){await fsLogin();j=await fsReq(url,q)}else throw e}
+      const q={where,outFields:'*',returnGeometry:'false',resultOffset:off,resultRecordCount:1000};
+      const j=await fsReqAuth(url,q);
       fields=fields||j.fields;feats=feats.concat(j.features||[]);off=feats.length;
       if(!j.exceededTransferLimit||!(j.features||[]).length)break;
     }
-    if(!feats.length){fsMsg('Geen waterlopen gevonden voor '+(ps.join(', ')||'deze laag')+'. Controleer het projectveld en het projectnummer.',true);return}
+    if(!feats.length){fsMsg('Geen waterlopen gevonden voor project '+project+'. Controleer het projectveld.',true);return}
     const heads=fields.map(f=>f.name),dom={};
     fields.forEach(f=>{if(f.domain&&f.domain.codedValues){dom[f.name]={};f.domain.codedValues.forEach(c=>dom[f.name][c.code]=c.name)}});
     const rows=[heads].concat(feats.map(f=>heads.map(h=>{const v=f.attributes[h];return dom[h]&&dom[h][v]!=null?dom[h][v]:v})));
     ALL=toRecs(rows,true);
     if(!ALL.length){fsMsg('De laag heeft geen kolom Leggercode. Kies de legger-laag.',true);return}
-    const def=ps[0]||'(geen project)';ALL.forEach(r=>{if(!r.proj)r.proj=def});
+    ALL.forEach(r=>{if(!r.proj)r.proj=project});
     SEL=new Set(ALL.map(r=>r.proj));syncProjFromSel();render();
-    fsMsg(`${ALL.length} waterlopen geladen uit AGOL (${[...SEL].join(', ')}).`);
-  }catch(e){fsMsg('Laden mislukt: '+e.message+(/fetch|Failed|Network/i.test(e.message)?' (blokkeert de omgeving verbindingen naar arcgis.com? Gebruik de pagina in Experience Builder of in een eigen site.)':''),true)}
+    fsMsg(`${ALL.length} waterlopen geladen uit AGOL voor project ${project}.`);
+  }catch(e){fsMsg('Laden mislukt: '+e.message+(/fetch|Failed|Network/i.test(e.message)?' (controleer de verbinding met ArcGIS Online.)':''),true)}
 }
+$('#bFsProjects').onclick=fsLoadProjects;
 $('#bFs').onclick=fsLoad;
 
 /* ---- rekenmodel (FME: Meerjaarplan) ---- */
