@@ -261,22 +261,39 @@ function fsSqlValue(value,type){
   return "'"+String(value).replace(/'/g,"''")+"'";
 }
 async function fsLoadProjects(){
-  const url=$('#fsUrl').value.trim(),fld=$('#fsFld').value.trim()||'Project_NR';
-  if(!/\/FeatureServer\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> (de laag zelf).',true);return}
+  const url=$('#fsUrl').value.trim(),requestedField=$('#fsFld').value.trim()||'Project_NR';
+  if(!/\/(FeatureServer|MapServer)\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> of /MapServer/<nummer> (de laag zelf).',true);return}
   fsMsg('Unieke projectnummers ophalen…');
   try{
-    let vals=[],off=0,fieldInfo=null;
-    for(let n=0;n<60;n++){
-      const q={where:'1=1',outFields:fld,returnGeometry:'false',returnDistinctValues:'true',orderByFields:fld,resultOffset:off,resultRecordCount:1000};
-      const j=await fsReqAuth(url,q);
-      fieldInfo=fieldInfo||(j.fields||[]).find(f=>f.name.toLowerCase()===fld.toLowerCase());
-      vals=vals.concat((j.features||[]).map(f=>f.attributes[fld]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!==''));
-      off=vals.length;
-      if(!j.exceededTransferLimit||!(j.features||[]).length)break;
+    // Read layer metadata first so the field name and SQL type are known exactly.
+    const metaUrl=url.replace(/\/+$/,'');
+    const mp=new URLSearchParams({f:'json'});const mt=TOK||$('#fsTok').value.trim();if(mt)mp.set('token',mt);
+    const mr=await fetch(metaUrl+'?'+mp.toString());const meta=await mr.json();
+    if(meta.error)throw new Error(meta.error.message||'Laaggegevens konden niet worden gelezen');
+    const fieldInfo=(meta.fields||[]).find(f=>f.name.toLowerCase()===requestedField.toLowerCase());
+    if(!fieldInfo)throw new Error(`Veld "${requestedField}" bestaat niet in deze laag. Controleer Projectveld.`);
+    const fld=fieldInfo.name;FS_PROJECT_FIELD_TYPE=fieldInfo.type||'';
+    let vals=[];
+    // First choice: a compact distinct-values query. Keep the parameters minimal
+    // because some ArcGIS services reject distinct queries combined with paging/sorting.
+    try{
+      const j=await fsReqAuth(url,{where:'1=1',outFields:fld,returnGeometry:'false',returnDistinctValues:'true'});
+      if(j.exceededTransferLimit)throw new Error('Distinct result exceeds the service limit');
+      vals=(j.features||[]).map(f=>f.attributes[fld]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='');
+    }catch(distinctError){
+      // Compatibility fallback: retrieve only the selected attribute, never geometry
+      // or the other waterway attributes. Object IDs are requested separately.
+      const idsResult=await fsReqAuth(url,{where:'1=1',returnIdsOnly:'true',returnGeometry:'false'});
+      const ids=idsResult.objectIds||[];
+      if(!ids.length)throw distinctError;
+      for(let i=0;i<ids.length;i+=500){
+        const batch=ids.slice(i,i+500);
+        const j=await fsReqAuth(url,{objectIds:batch.join(','),outFields:fld,returnGeometry:'false'});
+        (j.features||[]).forEach(f=>{const a=f.attributes||{};const k=Object.keys(a).find(x=>x.toLowerCase()===fld.toLowerCase());const v=k?a[k]:null;if(v!==null&&v!==undefined&&String(v).trim()!=='')vals.push(v)});
+      }
     }
     const unique=[...new Map(vals.map(v=>[String(v),v])).values()].sort((a,b)=>String(a).localeCompare(String(b),'nl',{numeric:true}));
-    if(!unique.length){fsMsg('Geen projectnummers gevonden in veld '+fld+'. Controleer het projectveld.',true);return}
-    FS_PROJECT_FIELD_TYPE=fieldInfo?.type||'';
+    if(!unique.length){fsMsg('Geen projectnummers gevonden in veld '+fld+'. Controleer of dit veld waarden bevat.',true);return}
     const sel=$('#fsProject');sel.innerHTML='<option value="">-- Kies een projectnummer --</option>'+unique.map(v=>`<option value="${esc(String(v))}">${esc(String(v))}</option>`).join('');
     sel.disabled=false;
     fsMsg(`${unique.length} unieke projectnummers gevonden. Er zijn nog geen waterlopen geladen.`);
@@ -284,7 +301,7 @@ async function fsLoadProjects(){
 }
 async function fsLoad(){
   const url=$('#fsUrl').value.trim(),fld=$('#fsFld').value.trim()||'Project_NR',project=$('#fsProject').value;
-  if(!/\/FeatureServer\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> (de laag zelf).',true);return}
+  if(!/\/(FeatureServer|MapServer)\/\d+\/?$/i.test(url)){fsMsg('De URL moet eindigen op /FeatureServer/<nummer> of /MapServer/<nummer> (de laag zelf).',true);return}
   if(!project){fsMsg('Kies eerst een projectnummer uit de keuzelijst.',true);return}
   let where;try{where=`${fld} = ${fsSqlValue(project,FS_PROJECT_FIELD_TYPE)}`}catch(e){fsMsg(e.message,true);return}
   fsMsg('Waterlopen van project '+project+' laden…');
