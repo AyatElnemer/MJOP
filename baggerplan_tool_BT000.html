@@ -38,6 +38,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:5px 8px;border-bottom:1p
 th{position:sticky;top:0;background:var(--sub);color:var(--ts);font-weight:500;font-size:12px;z-index:1}
 td.n,th.n{text-align:right}tr.tot td{font-weight:600;background:var(--sub)}
 td input,td select{width:78px;padding:3px 5px}td select{width:96px}
+td input.man{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
 .bad{background:var(--erbg)!important}.warn{background:var(--wabg)!important}
 .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11.5px;margin:1px}
 .tag.er{background:var(--erbg);color:var(--er)}.tag.wa{background:var(--wabg);color:var(--wa)}.tag.ok{background:var(--okbg);color:var(--ok)}
@@ -54,7 +55,7 @@ svg text{fill:var(--ts);font:11px 'JetBrains Mono',monospace}
 <div class="wrap">
   <div class="row noprint" style="justify-content:space-between">
     <div><h1>Baggerplan Tool</h1><p class="sub">Volume, kosten per werkelijk jaar en rapportage, volgens de FME-workspace Meerjaarplan.</p></div>
-    <div class="row"><button id="bPrices">Alle gebruikte prijzen</button><button id="bTheme" aria-label="Wissel licht of donker">Thema</button></div>
+    <div class="row"><button class="pri" id="bXlsAll" title="Excel-rapport met samenvatting en alle tabs">Excel-rapport</button><button class="pri" id="bWord" title="Word-rapport met samenvatting en alle tabs">Word-rapport</button><button id="bPrices">Alle gebruikte prijzen</button><button id="bTheme" aria-label="Wissel licht of donker">Thema</button></div>
   </div>
 
   <div class="card noprint">
@@ -78,34 +79,51 @@ svg text{fill:var(--ts);font:11px 'JetBrains Mono',monospace}
       <label>Portal <input id="fsPor" value="https://www.arcgis.com" size="22"></label>
     </div>
     <div class="row" style="margin-top:9px">
+      <label>Hartlijn-laag (optioneel) <input id="fsHl" size="58" placeholder="https://services.arcgis.com/…/Hartlijnen/FeatureServer/0"></label>
+      <label>Koppelveld <input id="fsHlFld" value="Leggercode" size="11"></label>
+    </div>
+    <div class="row" style="margin-top:9px">
       <button id="bFsProjects">Haal projectnummers op</button>
       <label>Kies projectnummer
         <select id="fsProject" style="min-width:220px" disabled><option value="">Haal eerst de projectnummers op</option></select>
       </label>
       <button class="pri" id="bFs">Laad gekozen project</button>
     </div>
-    <p class="note" id="fsMsg" style="margin-top:8px">Eerst worden alleen de unieke projectnummers opgehaald (zonder waterlopen of geometrie). Kies daarna een projectnummer en laad alleen de waterlopen van dat project. Is de service afgeschermd, plak dan een token of vul een Client ID in voor aanmelden via een venster (de pagina-URL moet als redirect-URI bij die app staan). Lengte komt uit <span class="mono">Lengte_legger_gehele_traject_m1</span>, breedte uit oppervlakte ÷ lengte (anders de legger-breedte).</p>
+    <p class="note" id="fsMsg" style="margin-top:8px">Eerst worden alleen de unieke projectnummers opgehaald (zonder waterlopen of geometrie). Kies daarna een projectnummer en laad alleen de waterlopen van dat project. Is de service afgeschermd, plak dan een token of vul een Client ID in voor aanmelden via een venster (de pagina-URL moet als redirect-URI bij die app staan). <b>Lengte</b> wordt berekend uit de hartlijn van elke waterloop (geometrie in RD New, meter). Is een hartlijn-laag ingevuld, dan wordt de lengte van de lijnen met dezelfde Leggercode opgeteld; anders wordt de hartlijn uit het watervlak afgeleid (lengte van de rechthoek met dezelfde oppervlakte en omtrek). Zonder geometrie geldt <span class="mono">Lengte_legger_gehele_traject_m1</span>. <b>Jaar</b> komt uit <span class="mono">Werkelijke_jaar_van_uitvoering</span>. <b>Actuele baggerdikte nu</b> komt uit <span class="mono">Verschil_gemeten_onderhdiepte</span> of <span class="mono">Verschil_gemeten_vbdiepte</span>, afhankelijk van de baggermethode bij Instellingen.</p>
   </div>
 
   <div class="card noprint">
     <h2>Instellingen</h2>
     <div class="row">
-      <label>Meetjaar dikte <input class="n" id="sRef" type="number" value="2026" style="width:78px"></label>
-      <label>Opgave tot <select id="sMode"><option value="od">Onderhoudsdiepte</option><option value="vb">Vaste bodem</option></select></label>
+      <label>Basisjaar <input class="n" id="sRef" type="number" value="2026" style="width:78px"></label>
+      <label>Kostenroute <select id="sRoute"><option value="wj">Werkelijk jaar (FME standaard)</option><option value="bud">Budgetverdeling per jaar (FME budgetroute)</option></select></label>
+      <label>Lengte <select id="sLen"><option value="fme">Zoals FME (coördinaten van de laag)</option><option value="m">Echte meters</option></select></label>
+      <label>Baggermethode <select id="sMode"><option value="od">Onderhoudsdiepte</option><option value="vb">Vaste bodem</option></select></label>
       <label>Terugval overdiepte (m) <input class="n" id="sOver" type="number" step="0.05" value="0.2" style="width:70px"></label>
-      <label>Jaarfactor posten <input class="n" id="sJf" type="number" value="3" style="width:56px"></label>
-      <label><input type="checkbox" id="sOntv"> Ontvangst/verwerking bij €/m³ optellen</label>
+      <label>Jaarfactor posten (FME: 3) <input class="n" id="sJf" type="number" value="3" style="width:56px"></label>
+      <label><input type="checkbox" id="sOntv"> Ontvangst/verwerking bij €/m³ optellen (niet in FME)</label>
+      <label><input type="checkbox" id="sHeel"> Profielen en monstervakken naar boven afronden (niet in FME)</label>
     </div>
-    <p class="note" style="margin-top:8px"><b>Jaarfactor posten:</b> de vaste posten per uitvoeringsjaar (flora/fauna, ROVK-aanbesteding, directie) worden in FME met dit getal vermenigvuldigd en daarna op lengte verdeeld over de waterlopen van dat jaar. 1 = elke post telt één keer per jaar mee.<br><b>Terugval overdiepte:</b> overdiepte is hoeveel dieper wordt gebaggerd dan de legger-waterdiepte (onderhoudsdiepte = waterdiepte + overdiepte). Dit getal wordt alleen gebruikt als de data geen onderhoudsdiepte of vaste bodem bevat.</p>
+    <p class="note" style="margin-top:8px"><b>Kostenroute:</b> FME heeft twee routes. <i>Werkelijk jaar</i> geldt voor waterlopen met een ingevuld Werkelijke_jaar_van_uitvoering: de vaste posten (flora/fauna, ROVK, directie) worden één keer over de lengte van het hele project verdeeld, en de prijzen worden geïndexeerd met (werkelijk jaar − basisjaar). <i>Budgetverdeling</i> is de route waarin FME de jaren zelf op basis van budget kiest: vaste posten × jaarfactor per jaar, index vanaf het eerste jaar.<br><b>Baggermethode onderhoudsdiepte:</b> ligt de vaste bodem ondieper dan de onderhoudsdiepte, dan wordt tot de vaste bodem gebaggerd (zoals FME Tester_45). De kolom “Bagger tot” laat per waterloop zien welke het is; daar kun je het ook handmatig kiezen.<br><b>Basisjaar:</b> het jaar van de dikte-meting en van de prijzen, voor alle waterlopen. Index en aanwas tellen vanaf dit jaar: werkelijk jaar − basisjaar.<br><b>Lengte:</b> FME meet de hartlijn in het coördinatenstelsel van de AGOL-laag zelf (geen Reprojector). Staat de laag in Web Mercator, dan is die lengte ongeveer 1,6 × de echte lengte in meters. Kies “Zoals FME” om dezelfde bedragen te krijgen als FME.<br><b>Terugval overdiepte:</b> overdiepte is hoeveel dieper wordt gebaggerd dan de legger-waterdiepte (onderhoudsdiepte = waterdiepte + overdiepte). Dit getal wordt alleen gebruikt als de data geen onderhoudsdiepte of vaste bodem bevat.</p>
   </div>
 
   <div id="kpis" class="kpis noprint"></div>
+
+  <div class="card noprint" style="padding:10px 14px">
+    <div class="row">
+      <label for="zoek" style="font-weight:600;color:var(--t)">Zoek leggercode</label>
+      <input id="zoek" type="search" size="34" placeholder="bv. OWL-123 of meerdere: OWL-1, OWL-2" autocomplete="off">
+      <button class="pri" id="bZoek">Zoek</button><button id="bZoekWis">Wis</button>
+      <span class="note" id="zoekInfo"></span>
+    </div>
+  </div>
 
   <div class="tabs noprint" role="tablist">
     <button data-t="w" class="on">2. Watergangen</button>
     <button data-t="i">3. Instructies</button>
     <button data-t="r">4. Rapport watergangen</button>
     <button data-t="y">5. Kosten per jaar</button>
+    <button data-t="k">6. Kostenopbouw</button>
     <button data-t="m">Methode</button>
   </div>
 
@@ -113,6 +131,7 @@ svg text{fill:var(--ts);font:11px 'JetBrains Mono',monospace}
   <div id="ti" class="tp" style="display:none"></div>
   <div id="tr" class="tp" style="display:none"></div>
   <div id="ty" class="tp" style="display:none"></div>
+  <div id="tk" class="tp" style="display:none"></div>
   <div id="tm" class="tp" style="display:none"></div>
 </div>
 
@@ -157,7 +176,13 @@ const COLS=[
 ['area',h=>/^oppervlaktewatervlak/.test(h)],
 ['br',h=>/gemiddeldeberekende|gemdldberekende/.test(h)],
 ['brl',h=>/^breedtewatergang|^waterbreedte|^leggerwaterbreedte/.test(h)],
-['jaar',h=>/^werkelijk(e)?jaar|^geplandejaar/.test(h)],
+['jaar',h=>h==='werkelijkejaarvanuitvoering'],
+['gepl',h=>h==='geplandejaarvanuitvoering'],
+['jaarf',h=>/^werkelijk(e)?jaar|^geplandejaar/.test(h)],
+['geo',h=>h==='hartlijnlengte'],
+['geot',h=>h==='hartlijnlengtem'],
+['vod',h=>/^verschilgemetenonderh/.test(h)],
+['vvb',h=>/^verschilgemetenvb/.test(h)],
 ['d0',h=>/^actuelebaggerdikte/.test(h)&&!h.includes('werkelijk')],
 ['aanw',h=>/^aanwasperjaar|^aanwas$/.test(h)],
 ['ld',h=>/^leggerwaterdiepte/.test(h)],
@@ -166,8 +191,11 @@ const COLS=[
 ['tl',h=>/^leggertaludl|^taludl/.test(h)],
 ['tr',h=>/^leggertaludr|^taludr/.test(h)],
 ['sl',h=>/stedelijk|landelijk/.test(h)],
+['kll',h=>/^baggerkwaliteitlandbodem/.test(h)],
+['vnv',h=>/^verspreidbaarnietverspreidbaar/.test(h)],
 ['vers',h=>h.includes('verspreid')],
-['kl',h=>/wbo|baggerkwaliteitwaterbodem|klasse/.test(h)],
+['kl',h=>/^baggerkwaliteitwaterbodem/.test(h)],
+['klf',h=>/wbo|klasse/.test(h)&&!h.includes('veiligheid')],
 ['bomen',h=>h==='bomen'],['grond',h=>h==='grondsoort'],['grondc',h=>h==='grondsoortcorrectie']
 ];
 function parseSheet(ws){return toRecs(XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true}),false)}
@@ -179,21 +207,56 @@ function toRecs(rows,agol){
   const out=[];
   for(const r of rows.slice(hr+1)){
     const code=r[map.code];if(code==null||code==='')continue;
-    const g=k=>map[k]==null?null:r[map[k]],tx=k=>String(g(k)??'').trim();
-    const len=num(g('len'))??num(g('lgl'));
-    let br=num(g('br'));const ar=num(g('area'));if(br==null&&ar!=null&&len)br=ar/len;if(br==null)br=num(g('brl'));
+    const g=k=>map[k]==null?null:r[map[k]],tx=k=>String(g(k)??'').trim(),raw=k=>g(k)==null?'':String(g(k));
+    const geo=num(g('geo')),geot=num(g('geot'));
+    /* FME AttributeManager_60: Leggercode T81662 krijgt vast _length = 40 m */
+    const len=String(code).trim()==='T81662'?40:geo??num(g('len'))??num(g('lgl'));
+    const lenSrc=String(code).trim()==='T81662'?'FME-uitzondering (40 m)':geo!=null?'hartlijn':num(g('len'))!=null?'bestand':num(g('lgl'))!=null?'legger':'';
+    let br=num(g('br')),brFromArea=false;const ar=num(g('area'));if(br==null&&ar!=null&&len){br=ar/len;brFromArea=true}if(br==null)br=num(g('brl'));
     let ra=num(g('aanw'));if(agol&&ra!=null&&ra>0.2)ra=ra/100;
     const vb=num(g('vb'));
-    out.push({code:String(code).trim(),proj:tx('proj'),len,br,jaar:num(g('jaar')),d0:num(g('d0')),corr:agol,af:agol?ra:null,aanw:agol?null:ra,ld:num(g('ld')),od:num(g('od')),vb:vb==null?null:vb/100,tl:num(g('tl')),tr:num(g('tr')),
-      sl:tx('sl').charAt(0).toUpperCase().replace(/[^SL]/,''),vers:/niet/i.test(tx('vers'))?'N':/versp/i.test(tx('vers'))?'J':'',kl:klasse(g('kl')),bomen:/^(ja|yes|true|1)$/i.test(tx('bomen')),gs:(tx('grond')+' '+tx('grondc')).toLowerCase()});
+    out.push({code:String(code).trim(),proj:tx('proj'),len,lenAuto:len,lenSrc,lenFme:geo,lenTrue:geot,lenLeg:num(g('lgl')),brFromArea,br,brAuto:br,jaar:yearOf(g('jaar'))??yearOf(g('jaarf')),gepl:yearOf(g('gepl')),kll:raw('kll'),vnv:raw('vnv'),slRaw:raw('sl'),d0:num(g('d0')),vod:num(g('vod')),vvb:num(g('vvb')),d0man:null,corr:agol,af:agol?ra:null,aanw:agol?null:ra,ld:num(g('ld')),od:num(g('od')),vb:vb==null?null:vb/100,tl:num(g('tl')),tr:num(g('tr')),
+      sl:tx('sl').charAt(0).toUpperCase().replace(/[^SL]/,''),vers:/niet/i.test(tx('vers'))?'N':/versp/i.test(tx('vers'))?'J':'',kl:klasse(g('kl')||g('klf')),bomen:/^(ja|yes|true|1)$/i.test(tx('bomen')),gs:(tx('grond')+' '+tx('grondc')).toLowerCase()});
   }
   return out;
+}
+/* lengtemodus: zoals FME (lengte in coördinaten van de laag) of echte meters; handmatig aangepaste lengtes blijven staan */
+function applyLenMode(){
+  const m=$('#sLen').value;
+  ALL.forEach(r=>{if(r.code==='T81662'||r.lenFme==null)return;const nw=m==='m'?(r.lenTrue??r.lenFme):r.lenFme;const man=r.len!==r.lenAuto;
+    if(r.brAuto!=null&&r.brFromArea&&r.lenAuto){const b=r.brAuto*r.lenAuto/nw;if(r.br===r.brAuto)r.br=b;r.brAuto=b}
+    r.lenAuto=nw;if(!man)r.len=nw;r.lenSrc=m==='m'?'hartlijn, echte meters':'hartlijn, zoals FME'});
+}
+/* jaar: getal, tekst met jaartal, of AGOL-datum (ms sinds 1970) */
+function yearOf(v){if(v==null||v==='')return null;if(typeof v==='number'){if(v>3000)return new Date(v).getFullYear();return Math.round(v)}const m=String(v).match(/(19|20|21)\d{2}/);return m?+m[0]:num(v)}
+/* geometrie (RD New, meter): lijn = som segmenten; vlak = hartlijn van gelijkwaardige rechthoek L=(P+sqrt(P²-16A))/4 */
+function segLen(p){let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s}
+/* omzetten naar lokale meters: Web Mercator → × cos(breedtegraad); WGS84 graden → meters; overige (bv. RD New) blijven gelijk */
+const MERC=[102100,3857,900913,102113];
+function toLocal(g,wkid){
+  if(!g)return g;
+  const pts=(g.rings||g.paths||[]).flat();if(!pts.length)return g;
+  let f;
+  if(MERC.includes(wkid)){const ym=pts.reduce((a,p)=>a+p[1],0)/pts.length,lat=2*Math.atan(Math.exp(ym/6378137))-Math.PI/2,k=Math.cos(lat);f=p=>[p[0]*k,p[1]*k]}
+  else if(wkid===4326||wkid===4258){const lat=pts.reduce((a,p)=>a+p[1],0)/pts.length*Math.PI/180;f=p=>[p[0]*111320*Math.cos(lat),p[1]*110574]}
+  else return g;
+  const m=a=>a.map(r=>r.map(f));
+  return g.rings?{rings:m(g.rings)}:{paths:m(g.paths)};
+}
+const srOf=j=>j&&j.spatialReference?(j.spatialReference.latestWkid||j.spatialReference.wkid):null;
+function geomLen(g){
+  if(!g)return null;
+  if(g.paths)return g.paths.reduce((a,p)=>a+segLen(p),0);
+  if(g.rings){let A=0,P=0;for(const r of g.rings){P+=segLen(r);let a=0;for(let i=1;i<r.length;i++)a+=r[i-1][0]*r[i][1]-r[i][0]*r[i-1][1];A+=a/2}
+    A=Math.abs(A);if(!P)return null;return(P+Math.sqrt(Math.max(0,P*P-16*A)))/4}
+  return null;
 }
 function klasse(v){const s=String(v??'').toLowerCase();if(!s.trim())return'';if(/industr|ind\b/.test(s))return'IND';if(/won/.test(s))return'WON';if(/altijd|algemeen/.test(s))return'WON';if(/\baw\b|achtergrond/.test(s))return'AW';if(/\bnt\b|niet/.test(s))return'NT';return''}
 function loadPrices(wb){
   const n=wb.SheetNames.find(s=>/eenheidsprijzen/i.test(s));if(!n)return false;
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null}),out=[];
   for(const r of rows){if(r[0]&&r[1]&&typeof r[3]==='number')out.push({cat:String(r[0]),om:String(r[1]),eh:String(r[2]||''),w:r[3],note:String(r[4]||'')})}
+  out.forEach(r=>{if(/%/.test(r.eh)&&r.w>1){r.w=r.w/100;r.note=(r.note?r.note+' · ':'')+'Excel-waarde ÷ 100 (percentage)'}});
   if(out.length>20){P=out;return true}return false;
 }
 let WB=null;
@@ -231,7 +294,8 @@ $('#proj').addEventListener('change',()=>{
   else SEL=new Set(ps);
   syncProjFromSel();render();
 });
-['sRef','sOver','sJf','sOntv','sMode'].forEach(i=>$('#'+i).addEventListener('input',render));
+['sRef','sOver','sJf','sOntv','sMode','sHeel','sRoute'].forEach(i=>$('#'+i).addEventListener('input',render));
+$('#sLen').addEventListener('input',()=>{applyLenMode();render()});
 
 /* ---- ArcGIS Online feature service ---- */
 let TOK='',FS_PROJECT_FIELD_TYPE='';
@@ -306,35 +370,153 @@ async function fsLoad(){
   let where;try{where=`${fld} = ${fsSqlValue(project,FS_PROJECT_FIELD_TYPE)}`}catch(e){fsMsg(e.message,true);return}
   fsMsg('Waterlopen van project '+project+' laden…');
   try{
-    let feats=[],fields=null,off=0;
+    let feats=[],fields=null,off=0;FS_WKID=null;
     for(let n=0;n<60;n++){
-      const q={where,outFields:'*',returnGeometry:'false',resultOffset:off,resultRecordCount:1000};
-      const j=await fsReqAuth(url,q);
+      // geometrie in het coördinatenstelsel van de laag, net als de FME FeatureReader (geen outSR, geen Reprojector)
+      const q={where,outFields:'*',returnGeometry:'true',resultOffset:off,resultRecordCount:1000};
+      const j=await fsReqAuth(url,q);FS_WKID=FS_WKID||srOf(j);
       fields=fields||j.fields;feats=feats.concat(j.features||[]);off=feats.length;
       if(!j.exceededTransferLimit||!(j.features||[]).length)break;
     }
     if(!feats.length){fsMsg('Geen waterlopen gevonden voor project '+project+'. Controleer het projectveld.',true);return}
     const heads=fields.map(f=>f.name),dom={};
     fields.forEach(f=>{if(f.domain&&f.domain.codedValues){dom[f.name]={};f.domain.codedValues.forEach(c=>dom[f.name][c.code]=c.name)}});
-    const rows=[heads].concat(feats.map(f=>heads.map(h=>{const v=f.attributes[h];return dom[h]&&dom[h][v]!=null?dom[h][v]:v})));
-    ALL=toRecs(rows,true);
+    const codeF=heads.find(h=>norm(h)==='leggercode');
+    // hartlijnlengte per Leggercode: eerst uit de eigen geometrie (opgeteld bij meerdere delen)
+    const hl={},hlt={};
+    feats.forEach(f=>{const L=geomLen(f.geometry),Lt=geomLen(toLocal(f.geometry,FS_WKID)),k=codeF?String(f.attributes[codeF]??'').trim():'';if(L!=null&&k){hl[k]=(hl[k]||0)+L;hlt[k]=(hlt[k]||0)+Lt}});
+    let hlNote=Object.keys(hl).length?'hartlijn afgeleid uit de geometrie':'geen geometrie, lengte uit de legger';
+    const hlUrl=$('#fsHl').value.trim();
+    if(hlUrl&&codeF){
+      try{const ext=await fsCenterlines(hlUrl,$('#fsHlFld').value.trim()||'Leggercode',[...new Set(feats.map(f=>String(f.attributes[codeF]??'').trim()).filter(Boolean))]);
+        const n=Object.keys(ext.f).length;Object.assign(hl,ext.f);Object.assign(hlt,ext.t);hlNote=`hartlijn-laag gekoppeld voor ${n} waterlopen`}
+      catch(e){hlNote='hartlijn-laag niet gelukt ('+e.message+'), hartlijn afgeleid uit de geometrie'}
+    }
+    const kOf=f=>codeF?String(f.attributes[codeF]??'').trim():'';
+    const rows=[heads.concat(['Hartlijn_lengte','Hartlijn_lengte_m'])].concat(feats.map(f=>heads.map(h=>{const v=f.attributes[h];return dom[h]&&dom[h][v]!=null?dom[h][v]:v}).concat([hl[kOf(f)]??null,hlt[kOf(f)]??null])));
+    ALL=toRecs(rows,true);applyLenMode();
     if(!ALL.length){fsMsg('De laag heeft geen kolom Leggercode. Kies de legger-laag.',true);return}
+    const srTxt=FS_WKID?(MERC.includes(FS_WKID)?`laag in Web Mercator (${FS_WKID}): FME-lengte ≈ ${nf(ALL.filter(r=>r.lenFme&&r.lenTrue).reduce((a,r)=>a+r.lenFme,0)/Math.max(1,ALL.filter(r=>r.lenFme&&r.lenTrue).reduce((a,r)=>a+r.lenTrue,0)),2)} × echte lengte`:`laag in EPSG:${FS_WKID}`):'coördinatenstelsel onbekend';
+    hlNote+=', '+srTxt;
     ALL.forEach(r=>{if(!r.proj)r.proj=project});
     SEL=new Set(ALL.map(r=>r.proj));syncProjFromSel();render();
-    fsMsg(`${ALL.length} waterlopen geladen uit AGOL voor project ${project}.`);
+    fsMsg(`${ALL.length} waterlopen geladen uit AGOL voor project ${project} (${hlNote}). Instellingen en lengtes per gepland jaar ophalen…`);
+    FS_URL=url;FS_GEPL_TYPE=(fields.find(f=>f.name==='Geplande_jaar_van_uitvoering')||{}).type||'';LJ={};
+    let setNote;
+    try{setNote=await fsLoadSettings(url,project)}catch(e){setNote='instellingentabel niet gelezen ('+e.message+'), standaardprijzen gebruikt'}
+    let ljNote='lengtes per gepland jaar uit de laag gehaald';
+    try{await fsLoadLJ(url)}catch(e){ljNote='lengtes per gepland jaar niet opgehaald ('+e.message+'), geladen waterlopen gebruikt'}
+    render();
+    fsMsg(`${ALL.length} waterlopen geladen uit AGOL voor project ${project} (${hlNote}; ${setNote}; ${ljNote}).`);
   }catch(e){fsMsg('Laden mislukt: '+e.message+(/fetch|Failed|Network/i.test(e.message)?' (controleer de verbinding met ArcGIS Online.)':''),true)}
+}
+/* aparte hartlijn-laag: lijnlengtes in RD New, opgeteld per koppelveld */
+async function fsCenterlines(url,fld,codes){
+  if(!/\/(FeatureServer|MapServer)\/\d+\/?$/i.test(url))throw new Error('URL moet eindigen op /FeatureServer/<nummer>');
+  const out={f:{},t:{}};
+  for(let i=0;i<codes.length;i+=150){
+    const where=`${fld} IN (${codes.slice(i,i+150).map(c=>"'"+c.replace(/'/g,"''")+"'").join(',')})`;
+    for(let off=0,n=0;n<60;n++){
+      const j=await fsReqAuth(url,{where,outFields:fld,returnGeometry:'true',resultOffset:off,resultRecordCount:1000});
+      const fs=j.features||[],wk=srOf(j);
+      fs.forEach(f=>{const a=f.attributes||{},k=Object.keys(a).find(x=>x.toLowerCase()===fld.toLowerCase()),c=k?String(a[k]??'').trim():'',L=geomLen(f.geometry);if(c&&L!=null){out.f[c]=(out.f[c]||0)+L;out.t[c]=(out.t[c]||0)+geomLen(toLocal(f.geometry,wk))}});
+      off+=fs.length;if(!j.exceededTransferLimit||!fs.length)break;
+    }
+  }
+  return out;
+}
+/* ---- Instellingentabel_prijzen (zelfde feature service), zoals FME FeatureReader + AttributeManager_44/19 ---- */
+let FS_URL='';
+const SET_MAP=[ // [veld in AGOL, P-omschrijving, deler]  — percentages ÷ 100 zoals FME AttributeManager_19/22
+ ['hoh_afstand_profielen','Hart-op-hartafstand profielen',1],['percentage_extra_profielen','Extra profielen',100],
+ ['gem_monstervaklengte','Gemiddelde monstervaklengte',1],['percentage_extra_monstervakke','Extra monstervakken',100],
+ ['prijs_per_m1_inv','Inventarisatie',1],['prijs_per_profiel','Profielmetingen',1],
+ ['prijs_per_monstervak_stand','Waterbodemonderzoek standaard',1],['prijs_per_monstervak_pfas','Waterbodemonderzoek PFAS',1],
+ ['FF_onderzoek','Flora- en faunaonderzoek',1],['ROVK_aanbesteding','ROVK-aanbesteding',1],['directie_toezicht','Directievoering en toezicht',1],
+ ['Staartkosten','Staartkosten',100],['Onvoorzien','Onvoorzien',100],['VAT','VAT',100],['Indexering','Indexering',100],['baggercyclus','Baggercyclus',1]
+];
+async function fsLoadSettings(layerUrl,project){
+  const root=layerUrl.replace(/\/\d+\/?$/,'');
+  const mp=new URLSearchParams({f:'json'});const tk=TOK||$('#fsTok').value.trim();if(tk)mp.set('token',tk);
+  const meta=await (await fetch(root+'?'+mp)).json();if(meta.error)throw new Error(meta.error.message);
+  const tb=[...(meta.tables||[]),...(meta.layers||[])].find(x=>/instellingentabel.?prijzen/i.test(x.name));
+  if(!tb)return 'geen tabel Instellingentabel_prijzen in deze service, standaardprijzen gebruikt';
+  const j=await fsReqAuth(root+'/'+tb.id,{where:`Projectnummer = '${String(project).replace(/'/g,"''")}'`,outFields:'*',returnGeometry:'false'});
+  const a=(j.features||[])[0]&&j.features[0].attributes;
+  if(!a)return 'geen regel in Instellingentabel_prijzen voor dit project, standaardprijzen gebruikt';
+  const get=f=>{const k=Object.keys(a).find(x=>x.toLowerCase()===f.toLowerCase());return k==null?null:num(a[k])};
+  let n=0;const setP=(om,v,cat)=>{const r=P.find(x=>x.om===om&&(!cat||x.cat===cat));if(r&&v!=null){r.w=v;r.note='AGOL Instellingentabel_prijzen';n++}};
+  SET_MAP.forEach(([f,om,div])=>{const v=get(f);if(v!=null)setP(om,v/div)});
+  Object.values(FK).forEach(([om,,f])=>setP(om,get(f),'Onderhoudsbaggeren'));
+  $('#bPrices').textContent='Alle gebruikte prijzen (uit AGOL)';
+  return `${n} instellingen uit Instellingentabel_prijzen`;
 }
 $('#bFsProjects').onclick=fsLoadProjects;
 $('#bFs').onclick=fsLoad;
 
+/* ---- lengte per gepland jaar in de hele laag (voor FME _length.sum) ---- */
+let LJ={},LJ_SRC='';   // LJ[jaar] = som hartlijnlengte van alle waterlopen in de AGOL-laag met Geplande_jaar_van_uitvoering = jaar
+function lenGepl(pr,J){
+  if(LJ[J]!=null)return{L:$('#sLen').value==='m'?LJ[J].t:LJ[J].f,src:'AGOL-laag'};
+  const L=ALL.filter(r=>r.gepl===J).reduce((a,r)=>a+(r.lenAuto||0),0);
+  return{L,src:'geladen waterlopen'};
+}
+async function fsLoadLJ(url){
+  const need=[...new Set(ALL.map(r=>r.jaar).filter(j=>j!=null&&LJ[j]==null))];
+  if(!need.length||!url)return;
+  const fld='Geplande_jaar_van_uitvoering';
+  for(const J of need){
+    let s=0,st=0;
+    for(let off=0,n=0;n<60;n++){
+      const j=await fsReqAuth(url,{where:`${fld} = ${FS_GEPL_TYPE&&!/String/.test(FS_GEPL_TYPE)?J:"'"+J+"'"}`,outFields:fld,returnGeometry:'true',resultOffset:off,resultRecordCount:1000});
+      const fs=j.features||[],wk=srOf(j);fs.forEach(f=>{const L=geomLen(f.geometry);if(L!=null){s+=L;st+=geomLen(toLocal(f.geometry,wk))}});
+      off+=fs.length;if(!j.exceededTransferLimit||!fs.length)break;
+    }
+    LJ[J]={f:s,t:st};
+  }
+}
+let FS_GEPL_TYPE='',FS_WKID=null;
+
 /* ---- rekenmodel (FME: Meerjaarplan) ---- */
-const S=()=>({ref:num($('#sRef').value)||2026,over:num($('#sOver').value)??0.2,jf:num($('#sJf').value)||3,ontv:$('#sOntv').checked,mode:$('#sMode').value});
+const S=()=>({ref:num($('#sRef').value)||2026,over:num($('#sOver').value)??0.2,jf:num($('#sJf').value)||3,ontv:$('#sOntv').checked,mode:$('#sMode').value,heel:$('#sHeel').checked,route:$('#sRoute').value});
 function aanwasFactor(b){return b<=3?0.03:b<=6?0.025:b<=10?0.02:b<=20?0.015:0.01}
 const KN={AW:'AW',WON:'Wonen',IND:'Industrie',NT:'NT'};
 function priceKey(w,cls){
   const st=w.sl!=='L';
   const mode=st?((cls==='AW'||cls==='WON')?'Weiland':'Toepassen'):((w.vers==='J'&&cls!=='NT')?'Kant':'Toepassen');
   return `${st?'Stedelijk':'Landelijk'} | ${KN[cls]} | ${mode} | ${st?'Moeilijk':'Makkelijk'}`;
+}
+/* ---- €/m³ zoals FME ----
+   Tester_81: Verspreidbaar_NietVerspreidbaar én Baggerkwaliteit_landbodem gevuld →
+     AttributeFilter_2 (landbodem): "Klasse industrie" → AttributeFilter_4; "Klasse wonen"/"Altijd toepasbaar"/"Algemeen toepasbaar" → AttributeFilter_9; overige waarden: geen prijs.
+     AttributeFilter_4: Verspreidbaar → Stedelijk-IND-toepassing-moeilijk; Niet Verspreidbaar → Stedelijk-AW-weilanddepot-moeilijk.
+     AttributeFilter_9: Verspreidbaar → Landelijk-WON-kant-makkelijk; Niet Verspreidbaar → Landelijk-WON-toepassing-makkelijk.
+   Anders Tester_4: dikte in schouwjaar ≤ 1 m → AttributeFilter_5 (Stedelijk_S_of_Landelijk_L): landelijk → Landelijk-WON-toepassing-makkelijk; stedelijk → Stedelijk-IND-toepassing-moeilijk.
+     dikte > 1 m: FME "Geen gegevens toegevoegd" (geen kosten). */
+const FK={
+ stInd:['Stedelijk | Industrie | Toepassen | Moeilijk','Stedelijk - klasse IND - afvoeren toepassingslocatie - moeilijk','ondh_st_ind_toepas_moeilijk'],
+ stAw:['Stedelijk | AW | Weiland | Moeilijk','Stedelijk - klasse AW - afvoeren weilanddepot - moeilijk','ondh_st_aw_weiland_moeilijk'],
+ lwKant:['Landelijk | Wonen | Kant | Makkelijk','Landelijk - klasse WON - verwerken op de kant - makkelijk','ondh_land_won_kant_makkelijk'],
+ lwToep:['Landelijk | Wonen | Toepassen | Makkelijk','Landelijk - klasse WON - afvoeren toepassingslocatie - makkelijk','ondh_land_won_toepas_makkelij']
+};
+const LB_IND=['Klasse industrie','Klasse Industrie','Klasse industrie '],LB_WON=['Klasse wonen','Altijd Toepasbaar','Altijd toepasbaar','Algemeen toepasbaar','Altijd toepasbaar '];
+const VS_J=['Verspreidbaar','Verspreidbaar '],VS_N=['Niet Verspreidbaar'];
+/* Prijs per m³: WBO-gegevens (Baggerkwaliteit_landbodem + Verspreidbaar_NietVerspreidbaar) als ze er zijn, anders Stedelijk/Landelijk */
+function wboKlasse(v){const s=String(v??'').trim().toLowerCase();if(!s)return'';if(/niet toepasbaar/.test(s))return'nt';if(/industrie/.test(s))return'ind';if(/wonen|altijd toepasbaar|algemeen toepasbaar/.test(s))return'won';return'?'}
+function wboVersp(v){const s=String(v??'').trim().toLowerCase();if(!s)return'';if(/^niet/.test(s))return'N';if(/^verspreidbaar/.test(s))return'J';return'?'}
+function fmeKost(w,dSchouw){
+  const kl=wboKlasse(w.kll),vs=wboVersp(w.vnv);let note='';
+  if(kl&&vs){
+    if((kl==='ind'||kl==='won')&&(vs==='J'||vs==='N')){
+      const k=kl==='ind'?(vs==='J'?'stInd':'stAw'):(vs==='J'?'lwKant':'lwToep');
+      return{k,via:`WBO: landbodem "${String(w.kll).trim()}" + ${vs==='J'?'Verspreidbaar':'Niet Verspreidbaar'}`};
+    }
+    note=kl==='nt'?`landbodem "${String(w.kll).trim()}" heeft geen prijs`:kl==='?'?`landbodem "${String(w.kll).trim()}" onbekend`:`verspreidbaar "${String(w.vnv).trim()}" onbekend`;
+  }else if(kl||vs)note=kl?'Verspreidbaar_NietVerspreidbaar is leeg':'Baggerkwaliteit_landbodem is leeg';
+  const v=String(w.slRaw??'').trim().toLowerCase(),sl=v.startsWith('l')?'L':v.startsWith('s')?'S':'';
+  if(sl==='L')return{k:'lwToep',via:'Stedelijk/Landelijk: landelijk'+(note?` (WBO niet bruikbaar: ${note})`:' (geen WBO-gegevens)'),warn:note};
+  if(sl==='S')return{k:'stInd',via:'Stedelijk/Landelijk: stedelijk'+(note?` (WBO niet bruikbaar: ${note})`:' (geen WBO-gegevens)'),warn:note};
+  return{err:`Geen prijs: ${note||'geen WBO-gegevens'} en Stedelijk_S_of_Landelijk_L is leeg. Vul landbodem + verspreidbaar of stedelijk/landelijk in.`};
 }
 function calcWater(w,s){
   const I=[],c={};
@@ -343,30 +525,57 @@ function calcWater(w,s){
   miss=req(w.len,'Lengte ontbreekt: vul de lengte (m) in.','len')||miss;
   miss=req(w.br,'Waterbreedte ontbreekt: vul Gemiddelde_berekende_waterbreedte (m) in.','br')||miss;
   miss=req(w.jaar,'Werkelijk jaar van uitvoering ontbreekt: vul het jaar in.','jaar')||miss;
-  miss=req(w.d0,'Actuele baggerdikte ontbreekt: vul de dikte (m) in.','d0')||miss;
-  if(!w.sl)I.push({sv:'wa',k:'sl',t:'Vul Stedelijk_S_of_Landelijk_L in (S of L). Tot die tijd rekent de tool met S (stedelijk).'});
-  if(!w.kl)I.push({sv:'wa',k:'kl',t:'Vul de WBO-klasse in (Baggerkwaliteit waterbodem: AW, Wonen, Industrie of NT). Tot die tijd rekent de tool met Industrie.'});
-  const cls=w.kl||'IND';
-  if((cls==='AW'||cls==='WON'||w.sl==='L')&&!w.vers)I.push({sv:'wa',k:'vers',t:'Vul in of de bagger verspreidbaar is (weiland/kant) of niet (toepassen); bepaalt de prijs.'});
+  /* Actuele baggerdikte nu: handmatig > Verschil_gemeten_onderhdiepte / _vbdiepte (volgens baggermethode, zoals FME) > Actuele_baggerdikte_in_m */
+  /* Bagger tot: keuze baggermethode, zoals FME Tester_45 (AttributeFilter_Onderhoudsmaat):
+     bij onderhoudsdiepte en Vaste_bodem_diepte < Onderhoudsdiepte → bagger tot vaste bodem
+       (dikte = Verschil_gemeten_vbdiepte, diepte voor bodem/talud = vaste bodem).
+     Ontbreekt Vaste_bodem_diepte in de laag, dan dezelfde vergelijking via de gemeten verschillen:
+       vaste bodem ondieper dan onderhoudsdiepte ⇔ Verschil_gemeten_vbdiepte < Verschil_gemeten_onderhdiepte. */
+  let meth=s.mode,methWhy=s.mode==='vb'?'instelling vaste bodem':'instelling onderhoudsdiepte';
+  if(w.methMan){meth=w.methMan;methWhy='handmatig'}
+  else if(s.mode==='od'){
+    if(w.vb!=null&&w.od!=null){if(w.vb<w.od){meth='vb';methWhy=`vaste bodem ${nf(w.vb,2)} m < onderhoudsdiepte ${nf(w.od,2)} m`}}
+    else if(w.vvb!=null&&w.vod!=null&&w.vvb<w.vod){meth='vb';methWhy=`Verschil_gemeten_vbdiepte ${nf(w.vvb,2)} < Verschil_gemeten_onderhdiepte ${nf(w.vod,2)}: vaste bodem ligt ondieper`}
+  }
+  c.meth=meth;c.methTxt=meth==='vb'?'Vaste bodem':'Onderhoudsdiepte';c.methWhy=methWhy;
+  if(meth==='vb'&&s.mode==='od'&&!w.methMan)I.push({sv:'wa',k:'meth',t:`Bagger tot vaste bodem in plaats van onderhoudsdiepte: ${methWhy} (FME Tester_45).`});
+  const vMeth=meth==='vb'?w.vvb:w.vod,vName=meth==='vb'?'Verschil_gemeten_vbdiepte':'Verschil_gemeten_onderhdiepte';
+  const d0=w.d0man??vMeth??w.d0;
+  c.d0=d0;c.d0src=w.d0man!=null?'handmatig':vMeth!=null?vName:w.d0!=null?'Actuele_baggerdikte_in_m':'';
+  miss=req(d0,`Actuele baggerdikte nu ontbreekt: ${vName} is leeg. Vul de dikte (m) in.`,'d0')||miss;
+  if(d0!=null&&vMeth==null&&w.d0man==null)I.push({sv:'wa',k:'d0',t:`${vName} is leeg: de tool gebruikt Actuele_baggerdikte_in_m (${nf(d0,2)} m).`});
+  if(!w.sl)I.push({sv:'wa',k:'sl',t:'Stedelijk_S_of_Landelijk_L is leeg: FME telt dan geen S/L-toeslag bij de aanwas.'});
+  const cls=w.kl||'';
   const ld=w.ld??0;let od;
-  const odMode=s.mode==='vb'?(w.vb??w.od):(w.od??w.vb);
+  const vbDerived=w.od!=null&&w.vod!=null&&w.vvb!=null?w.od-(w.vod-w.vvb):null;
+  const odMode=meth==='vb'?(w.vb??vbDerived??w.od):(w.od??w.vb);
   if(odMode!=null)od=odMode;else{od=ld+s.over;I.push({sv:'wa',k:'od',t:`Onderhoudsdiepte en vaste bodem ontbreken: terugval = legger waterdiepte + overdiepte (${nf(s.over,2)} m).`})}
-  const corrA=f=>{const bl=w.bomen?0.25:0,gr=/zand/.test(w.gs)?-0.25:/klei/.test(w.gs)?0.25:/veen/.test(w.gs)?0.25:0,ls=w.sl==='L'?0.1:0.25;return f+f*bl+f*gr+(f*ls)/100};
+  const corrA=f=>{const bl=w.bomen?0.25:0,gr=/zand/.test(w.gs)?-0.25:/klei/.test(w.gs)?0.25:/veen/.test(w.gs)?0.25:0,ls=w.sl==='L'?0.1:w.sl==='S'?0.25:0;return f+f*bl+f*gr+(f*ls)/100};
   let aanw=w.aanw;
   if(w.corr||aanw==null){const f=(w.corr&&w.af!=null)?w.af:(w.br!=null?aanwasFactor(w.br):null);aanw=f==null?null:corrA(f)}
   const tl=w.tl,tr=w.tr,missT=tl==null||tr==null;
-  Object.assign(c,{aanw,od,tl,tr,cls,kost:null,vol:null,d:null,bodem:null,tlA:null,trA:null});
+  Object.assign(c,{aanw,od,tl,tr,cls,kost:null,vol:null,d:null,bodem:null,tlA:null,trA:null,talAdj:false});
   if(miss||aanw==null||od<=0){c.I=I;c.err=true;return c}
   /* FME: bodem = breedte - onderhoudsdiepte x (talud L+R); < 0,5 m -> breedte/3 (min 0,5) en talud = bodem / onderhoudsdiepte */
   const bn=missT?null:w.br-od*(tl+tr);let bodem;
-  if(missT||bn<0.5){bodem=(w.br/3>=0.5)?w.br/3:0.5;c.tlA=c.trA=bodem/od;
+  if(missT||bn<0.5){bodem=(w.br/3>=0.5)?w.br/3:0.5;c.tlA=c.trA=bodem/od;c.talAdj=true;
     I.push({sv:'wa',k:'tal',t:missT?`Talud ontbreekt: vul Legger_talud_L en Legger_talud_R in (1:x). Tot die tijd geldt de FME-regel: bodem = breedte ÷ 3 (minimaal 0,5 m) = ${nf(bodem,2)} m en talud = bodem ÷ onderhoudsdiepte = 1:${nf(c.tlA,2)}.`:`Talud voldoet niet: bodembreedte werd ${nf(bn,2)} m (<0,5 m). FME corrigeert naar bodem ${nf(bodem,2)} m en talud 1:${nf(c.tlA,2)}. Controleer breedte en talud in de legger.`})}
   else{bodem=bn;c.tlA=tl;c.trA=tr}
   c.bodem=bodem;
-  c.d=w.d0+(w.jaar-s.ref)*aanw;
-  c.vol=Math.abs(c.d*w.len*(0.5*c.d*(c.tlA+c.trA)+bodem));
-  const key=priceKey(w,cls);c.key=key;
-  let k=pv('Onderhoudsbaggeren',key);if(s.ontv)k+=pv('Ontvangst/verwerking',key);c.kost=k;
+  /* FME AttributeCreator_58: dikte in schouwjaar = actueel + aanwas × (gepland jaar − Geplande_jaar.min); AttributeManager_58 zet .min vast op 2026 (= instelling basisjaar)
+     FME AttributeManager_31/32: factor1 = werkelijk − gepland; factor1 > 0: dikte + factor1 × aanwas, anders dikte − factor1 × aanwas */
+  c.base=s.ref;c.baseSrc='instelling basisjaar';
+  c.dSchouw=d0+aanw*(c.base-s.ref);
+  const f1=w.jaar-c.base;c.f1=f1;
+  c.d=f1>0?c.dSchouw+f1*aanw:c.dSchouw-f1*aanw;
+  if(f1<0)I.push({sv:'wa',k:'jaar',t:`Werkelijk jaar ligt ${-f1} jaar vóór het basisjaar. FME (AttributeManager_32) telt de aanwas dan óp in plaats van af: dikte = ${nf(c.dSchouw,3)} + ${-f1} × ${nf(aanw,3)} = ${nf(c.d,3)} m.`});
+  /* FME AttributeCreator_25: Volume = round(|dikte × lengte × (0,5 × dikte × (talud L + R) + bodem)|, 2) */
+  c.vol=Math.round(Math.abs(c.d*w.len*(0.5*c.d*(c.tlA+c.trA)+bodem))*100)/100;
+  const fk=fmeKost(w,c.dSchouw);
+  if(fk.err){I.push({sv:'er',k:'kost',t:fk.err});c.err=true;c.I=I;return c}
+  if(fk.warn)I.push({sv:'wa',k:'kost',t:`WBO-gegevens niet bruikbaar (${fk.warn}); prijs via stedelijk/landelijk.`});
+  c.fk=fk.k;c.key=FK[fk.k][0];c.fmeKey=FK[fk.k][1];c.kostVia=fk.via;
+  let k=pv('Onderhoudsbaggeren',c.key);if(s.ontv)k+=pv('Ontvangst/verwerking',c.key);c.kost=k;
   c.I=I;return c;
 }
 function compute(){
@@ -374,24 +583,62 @@ function compute(){
   const ok=rows.filter(r=>!r.c.err&&r.w.jaar!=null);
   const minY=ok.length?Math.min(...ok.map(r=>r.w.jaar)):0;
   const lsum={};ok.forEach(r=>lsum[r.w.jaar]=(lsum[r.w.jaar]||0)+r.w.len);
+  /* FME _length.sum (FeatureReader_11 + StatisticsCalculator_26): elke waterloop met werkelijk jaar J leest alle waterlopen in de laag
+     met Geplande_jaar_van_uitvoering = J; de hartlijnlengtes van álle reads worden opgeteld (geen groepering).
+     Dus _length.sum = Σ_J (aantal waterlopen met werkelijk jaar J) × (lengte laag met gepland jaar J). Eén som per project. */
+  const LS={};
+  for(const pr of new Set(rows.map(r=>r.w.proj))){
+    const nJ={};rows.filter(r=>r.w.proj===pr&&r.w.jaar!=null).forEach(r=>nJ[r.w.jaar]=(nJ[r.w.jaar]||0)+1);
+    const parts=Object.keys(nJ).map(J=>{const L=lenGepl(pr,+J);return{J:+J,n:nJ[J],L:L.L,src:L.src}});
+    LS[pr]={sum:parts.reduce((a,x)=>a+x.n*x.L,0),parts};
+  }
   const st=1+pg('Staartkosten'),onv=1+pg('Onvoorzien'),vat=pg('VAT'),idx=pg('Indexering');
+  const bud=s.route==='bud';
   for(const r of ok){
-    const {w,c}=r,ix=1+(w.jaar-minY)*idx;
-    c.prof=w.len/pg('Hart-op-hartafstand profielen')*(1+pg('Extra profielen'));
-    c.mv=w.len/pg('Gemiddelde monstervaklengte')*(1+pg('Extra monstervakken'));
-    const L=lsum[w.jaar],share=w.len*s.jf/L;
-    c.kProf=c.prof*pg('Profielmetingen')*ix;c.kInv=w.len*pg('Inventarisatie')*ix;
-    c.kWbo=c.mv*(pg('Waterbodemonderzoek standaard')+pg('Waterbodemonderzoek PFAS'));
-    c.kFF=share*pg('Flora- en faunaonderzoek');
-    c.bagger=st*c.vol*c.kost;c.bouw=c.bagger*onv;
-    c.onder=(c.kProf+c.kInv+c.kWbo+c.kFF)*(1+pg('Onvoorzien voorbereiding'))*onv;
-    c.advies=onv*share*(pg('ROVK-aanbesteding')+pg('Directievoering en toezicht'));
-    c.opdr=c.bouw*vat;c.tot=c.bouw+c.onder+c.advies+c.opdr;
+    const {w,c}=r;
+    /* ---- index ----
+       Werkelijk jaar (FME AttributeManager_53): f = werkelijk − gepland jaar; f>0: prijs × (1 + f×idx), f<0: prijs ÷ (1 + f×idx).
+         Geldt voor €/m³, profielmeting, inventarisatie, WBO standaard en PFAS; niet voor flora/fauna, ROVK en directie.
+       Budgetroute (FME AttributeManager_24…38): n = jaar − eerste jaar; €/m³, flora/fauna, ROVK en directie × (1 + n×idx). */
+    const f=bud?w.jaar-minY:w.jaar-c.base;c.nIdx=f;
+    const ixf=f>0?1+f*idx:f<0?1/(1+f*idx):1;c.ix=ixf;
+    const ixPrijs=bud?1:ixf, ixPost=bud?ixf:1;
+    c.kostIdx=c.kost*ixf;
+    /* aantallen zoals FME: lengte ÷ h-o-h afstand (of monstervaklengte) × (1 + extra %); FME rondt af op 1 decimaal, niet op hele stuks */
+    /* FME AttributeCreator_95 + AttributeRounder_8: lengte ÷ h-o-h (resp. monstervaklengte), afgerond op 1 decimaal; daarna AttributeManager_53 × (1 + extra %) */
+    const r1=v=>Math.round(v*10)/10;
+    c.profKaal=r1(w.len/pg('Hart-op-hartafstand profielen'));c.mvKaal=r1(w.len/pg('Gemiddelde monstervaklengte'));
+    c.prof=c.profKaal*(1+pg('Extra profielen'));c.mv=c.mvKaal*(1+pg('Extra monstervakken'));
+    if(s.heel){c.prof=Math.ceil(c.prof-1e-9);c.mv=Math.ceil(c.mv-1e-9)}
+    /* aandeel vaste posten: werkelijk jaar = lengte ÷ totale projectlengte (StatisticsCalculator_26, geen groepering);
+       budgetroute = lengte × jaarfactor ÷ totale lengte van dat jaar */
+    /* FME: Voorber.-Oz.-D&T = inv + profielen + PFAS + standaard + (_length × (3 × F&F onderzoek ÷ _length.sum))
+            advis_kosten  = Onvoorzien × ((_length × 3 × (ROVK ÷ _length.sum)) + (_length × 3 × (Directie ÷ _length.sum)))
+       3 = jaarfactor (instelling, standaard 3). _length.sum: budgetroute = lengte van dat jaar; werkelijk jaar = FME-som (zie Kostenopbouw). */
+    c.lsum=bud?lsum[w.jaar]:LS[w.proj].sum;
+    const share=c.lsum?w.len*s.jf/c.lsum:0;c.share=share;
+    c.kProf=c.prof*pg('Profielmetingen')*ixPrijs;c.kInv=w.len*pg('Inventarisatie')*ixPrijs;
+    c.kWboStd=c.mv*pg('Waterbodemonderzoek standaard')*ixPrijs;c.kWboPfas=c.mv*pg('Waterbodemonderzoek PFAS')*ixPrijs;c.kWbo=c.kWboStd+c.kWboPfas;
+    c.kFF=share*pg('Flora- en faunaonderzoek')*ixPost;
+    /* bouw: Staartkosten × volume × Kost; Totaal_bouw = × Onvoorzien */
+    /* Bagger kaal = volume × €/m³ basis (op verzoek: geen index op €/m³) */
+    c.kaal=c.vol*c.kost;c.staart=c.kaal*(st-1);c.bagger=c.kaal*st;c.onvBouw=c.bagger*(onv-1);c.bouw=c.bagger*onv;
+    /* onderzoek: Voorber.-Oz.-D&T = profielen + inventarisatie + WBO + flora/fauna; Totaal onderzoek = × Onvoorzien */
+    c.onderKaal=c.kProf+c.kInv+c.kWbo+c.kFF;c.onder=c.onderKaal*onv;c.onvOnder=c.onder-c.onderKaal;
+    /* advies: werkelijk jaar (AttributeCreator_78): Onvoorzien × ROVK-aandeel + directie-aandeel (onvoorzien alleen op ROVK);
+       budgetroute (AttributeCreator_12…61): Onvoorzien × (ROVK + directie) × aandeel */
+    c.kRovk=share*pg('ROVK-aanbesteding')*ixPost;c.kDir=share*pg('Directievoering en toezicht')*ixPost;
+    c.advies=onv*(c.kRovk+c.kDir);c.onvAdv=c.advies-c.kRovk-c.kDir;
+    /* FME kost opdrachtgever = Totaal_bouw × VAT (VAT = Instellingentabel ÷ 100) */
+    c.opdr=c.bouw*vat;
+    c.sub=c.bouw+c.onder+c.advies+c.opdr;
+    /* Totaal m3: werkelijk jaar route × (1 + Indexering), budgetroute zonder extra index */
+    c.idxTot=bud?0:c.sub*idx;c.tot=c.sub+c.idxTot;
   }
   const yrs={};
-  for(const r of ok){const y=r.w.jaar,a=yrs[y]||(yrs[y]={y,n:0,len:0,vol:0,bouw:0,onder:0,advies:0,opdr:0,tot:0});
-    a.n++;a.len+=r.w.len;a.vol+=r.c.vol;a.bouw+=r.c.bouw;a.onder+=r.c.onder;a.advies+=r.c.advies;a.opdr+=r.c.opdr;a.tot+=r.c.tot}
-  return{rows,ys:Object.values(yrs).sort((a,b)=>a.y-b.y),minY};
+  for(const r of ok){const y=r.w.jaar,a=yrs[y]||(yrs[y]={y,n:0,len:0,vol:0,prof:0,mv:0,bouw:0,onder:0,advies:0,opdr:0,idx:0,tot:0});
+    a.n++;a.len+=r.w.len;a.vol+=r.c.vol;a.prof+=r.c.prof;a.mv+=r.c.mv;a.bouw+=r.c.bouw;a.onder+=r.c.onder;a.advies+=r.c.advies;a.opdr+=r.c.opdr;a.idx+=r.c.idxTot;a.tot+=r.c.tot}
+  return{rows,ys:Object.values(yrs).sort((a,b)=>a.y-b.y),minY,LS};
 }
 
 /* ---- weergave ---- */
@@ -403,84 +650,153 @@ function render(){
   const tot=R.reduce((a,r)=>({v:a.v+(r.c.vol||0),k:a.k+(r.c.tot||0),l:a.l+(r.w.len||0)}),{v:0,k:0,l:0});
   const todo=R.filter(r=>r.c.I.length).length;
   $('#kpis').innerHTML=R.length?[['Watergangen',nf(R.length)],['Totale lengte',nf(tot.l)+' m'],['Baggervolume',nf(tot.v)+' m³'],['Totale kosten',eur(tot.k)],['Met actie nodig',nf(todo)]].map(k=>`<div class="kpi"><b>${k[1]}</b><span>${k[0]}</span></div>`).join(''):'';
-  tabW();tabI();tabR();tabY();tabM();pricesTab();
-  ['w','i','r','y','m'].forEach(t=>$('#t'+t).style.display=TAB===t?'':'none');
+  const vis=R.filter(zoekMatch);
+  $('#zoekInfo').textContent=ZOEK.length&&R.length?`${vis.length} van ${R.length} watergangen getoond. De KPI's en “Kosten per jaar” gelden voor het hele project.`:'';
+  tabW();tabI();tabR();tabY();tabK();tabM();pricesTab();
+  ['w','i','r','y','k','m'].forEach(t=>$('#t'+t).style.display=TAB===t?'':'none');
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===TAB));
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.dataset.t;if(t){TAB=t;render()}});
+/* ---- zoeken op leggercode: deel van de code, meerdere termen gescheiden door komma/puntkomma/spatie ---- */
+let ZOEK=[];
+function zoekMatch(r){if(!ZOEK.length)return true;const c=r.w.code.toLowerCase();return ZOEK.some(z=>c.includes(z))}
+function doZoek(){ZOEK=$('#zoek').value.split(/[,;\s]+/).map(s=>s.trim().toLowerCase()).filter(Boolean);render()}
+$('#bZoek').onclick=doZoek;
+$('#zoek').addEventListener('keydown',e=>{if(e.key==='Enter')doZoek()});
+$('#zoek').addEventListener('input',()=>{clearTimeout(doZoek.t);doZoek.t=setTimeout(doZoek,250)});
+$('#bZoekWis').onclick=()=>{$('#zoek').value='';doZoek()};
+const visRows=()=>D.rows.filter(zoekMatch);
 const emptyMsg='<div class="empty">Laad eerst waterlopen uit een Excel- of CSV-bestand (1) of uit ArcGIS Online (1b).</div>';
+function rawOpts(vals,cur){const v=cur!=null&&cur!==''&&!vals.includes(cur)?vals.concat([cur]):vals;return v.map(x=>`<option value="${esc(x)}" ${x===(cur??'')?'selected':''}>${x===''?'–':esc(x)}</option>`).join('')}
 function selOpts(vals,cur){return vals.map(v=>`<option value="${v[0]}" ${v[0]===cur?'selected':''}>${v[1]}</option>`).join('')}
 function tabW(){
   if(!D.rows.length){$('#tw').innerHTML=emptyMsg;return}
-  const rows=ONLY?D.rows.filter(r=>r.c.I.length):D.rows;
+  const rows=ONLY?visRows().filter(r=>r.c.I.length):visRows();
   const idxOf=r=>ALL.indexOf(r.w);
-  const inp=(r,f,v,st='')=>`<input class="n" data-i="${idxOf(r)}" data-f="${f}" value="${v==null?'':v}" ${st}>`;
+  const r2=v=>v==null||!isFinite(v)?'':Math.round(v*100)/100;
+  const inp=(r,f,v,man,tip='')=>`<input class="n${man?' man':''}" data-i="${idxOf(r)}" data-f="${f}" value="${v==null?'':v}" title="${esc(tip)}">`;
   $('#tw').innerHTML=`<div class="row" style="margin-top:12px"><h2 style="margin:0">Watergangen in het gekozen project</h2><label><input type="checkbox" id="only" ${ONLY?'checked':''}> Alleen regels met actie</label></div>
-  <div class="tw"><table><thead><tr><th>Leggercode</th><th>Project</th><th class="n">Lengte m</th><th class="n">Breedte m</th><th>Jaar</th><th class="n">Dikte nu m</th><th class="n">Aanwas m/jr</th><th class="n">Dikte in jaar m</th><th>Talud L</th><th>Talud R</th><th class="n">Talud gebruikt</th><th class="n">Bodem m</th><th>S / L</th><th>WBO klasse</th><th>Versp.</th><th class="n">Volume m³</th><th class="n">€/m³</th><th class="n">Totaal €</th><th>Status</th></tr></thead><tbody>`+
-  rows.map(r=>{const{w,c}=r;return`<tr class="${rowCls(r)}"><td>${esc(w.code)}</td><td>${esc(w.proj)}</td><td class="n">${nf(w.len,1)}</td><td class="n">${nf(w.br,2)}</td><td>${inp(r,'jaar',w.jaar)}</td><td class="n">${nf(w.d0,2)}</td><td class="n">${nf(c.aanw,3)}</td><td class="n">${nf(c.d,2)}</td>
-  <td>${inp(r,'tl',w.tl)}</td><td>${inp(r,'tr',w.tr)}</td><td class="n">${c.tlA!=null?nf(c.tlA,2)+' / '+nf(c.trA,2):'–'}</td><td class="n">${nf(c.bodem,2)}</td>
+  <p class="note" style="margin-top:6px">Lengte, breedte, jaar, actuele baggerdikte en talud zijn aanpasbaar. Een aangepaste waarde krijgt een gele rand; maak het vak leeg om terug te gaan naar de waarde uit AGOL. Aangepast talud is gelijk aan het legger-talud, tenzij dat leeg is of een bodem &lt; 0,5 m geeft (FME-regel, oranje).</p>
+  <div class="tw"><table><thead><tr><th>Leggercode</th><th>Project</th><th>Lengte m</th><th class="n">Hartlijn FME m</th><th class="n">Hartlijn echt m</th><th class="n">Lengte legger m</th><th>Breedte m</th><th>Jaar</th><th>Bagger tot</th><th>Actuele baggerdikte nu m</th><th class="n">Aanwas m/jr</th><th class="n">Dikte in jaar m</th><th>Legger talud L</th><th>Legger talud R</th><th class="n">Aangepast talud L</th><th class="n">Aangepast talud R</th><th class="n">Bodem m</th><th>S / L</th><th>Baggerkwaliteit landbodem</th><th>Verspreidbaar</th><th class="n">Volume m³</th><th class="n">€/m³</th><th class="n">Totaal €</th><th>Status</th></tr></thead><tbody>`+
+  rows.map(r=>{const{w,c}=r;const ta=c.talAdj?' style="color:var(--wa);font-weight:600"':'';return`<tr class="${rowCls(r)}"><td>${esc(w.code)}</td><td>${esc(w.proj)}</td>
+  <td>${inp(r,'len',r2(w.len),w.len!==w.lenAuto,'Bron: '+(w.len!==w.lenAuto?'handmatig':w.lenSrc||'–')+(w.lenAuto!=null?' ('+nf(w.lenAuto,1)+' m)':''))}</td>
+  <td class="n">${nf(w.lenFme,1)}</td><td class="n">${nf(w.lenTrue,1)}</td><td class="n">${nf(w.lenLeg,1)}</td>
+  <td>${inp(r,'br',r2(w.br),w.br!==w.brAuto,'Uit AGOL: '+nf(w.brAuto,2)+' m')}</td>
+  <td>${inp(r,'jaar',w.jaar)}</td>
+  <td><select data-i="${idxOf(r)}" data-f="methMan" title="${esc(c.methWhy||'')}" style="width:150px${c.meth==='vb'&&!w.methMan&&S().mode==='od'?';border-color:var(--wa)':''}">${selOpts([['','Auto: '+(c.methTxt||'–')],['od','Onderhoudsdiepte'],['vb','Vaste bodem']],w.methMan||'')}</select></td>
+  <td>${inp(r,'d0man',r2(c.d0),w.d0man!=null,'Bron: '+(c.d0src||'–'))}</td><td class="n">${nf(c.aanw,3)}</td><td class="n">${nf(c.d,2)}</td>
+  <td>${inp(r,'tl',w.tl)}</td><td>${inp(r,'tr',w.tr)}</td><td class="n"${ta}>${nf(c.tlA,2)}</td><td class="n"${ta}>${nf(c.trA,2)}</td><td class="n">${nf(c.bodem,2)}</td>
   <td><select data-i="${idxOf(r)}" data-f="sl">${selOpts([['','–'],['S','Stedelijk'],['L','Landelijk']],w.sl)}</select></td>
-  <td><select data-i="${idxOf(r)}" data-f="kl">${selOpts([['','–'],['AW','AW'],['WON','Wonen'],['IND','Industrie'],['NT','NT']],w.kl)}</select></td>
-  <td><select data-i="${idxOf(r)}" data-f="vers">${selOpts([['','–'],['J','Ja'],['N','Nee']],w.vers)}</select></td>
+  <td><select data-i="${idxOf(r)}" data-f="kll" style="width:150px">${rawOpts(['','Klasse industrie','Klasse wonen','Altijd toepasbaar','Algemeen toepasbaar','Niet toepasbaar > Industrie','Niet toepasbaar > IVW**'],w.kll)}</select></td>
+  <td><select data-i="${idxOf(r)}" data-f="vnv" style="width:130px">${rawOpts(['','Verspreidbaar','Niet Verspreidbaar'],w.vnv)}</select></td>
   <td class="n">${nf(c.vol,1)}</td><td class="n">${nf(c.kost,2)}</td><td class="n">${nf(c.tot,0)}</td>
-  <td>${c.I.length?c.I.map(i=>`<span class="tag ${SV[i.sv]}">${{len:'lengte',br:'breedte',jaar:'jaar',d0:'dikte',sl:'S/L',kl:'WBO',vers:'verspr.',tal:'talud',od:'diepte'}[i.k]}</span>`).join(''):'<span class="tag ok">ok</span>'}</td></tr>`}).join('')+`</tbody></table></div>`;
+  <td>${c.I.length?c.I.map(i=>`<span class="tag ${SV[i.sv]}">${{len:'lengte',br:'breedte',jaar:'jaar',d0:'dikte',sl:'S/L',kost:'prijs',meth:'bagger tot',kl:'WBO',vers:'verspr.',tal:'talud',od:'diepte'}[i.k]}</span>`).join(''):'<span class="tag ok">ok</span>'}</td></tr>`}).join('')+`</tbody></table></div>`;
   $('#only').onchange=e=>{ONLY=e.target.checked;render()};
 }
 document.addEventListener('change',e=>{
   const t=e.target,i=t.dataset&&t.dataset.i;if(i==null||!t.dataset.f)return;
-  const f=t.dataset.f,w=ALL[+i];
-  w[f]=['jaar','tl','tr'].includes(f)?num(t.value):t.value;render();
+  const f=t.dataset.f,w=ALL[+i],v=num(t.value);
+  if(f==='len')w.len=v??w.lenAuto;
+  else if(f==='br')w.br=v??w.brAuto;
+  else if(['jaar','tl','tr','d0man'].includes(f))w[f]=v;
+  else if(f==='sl'){w.sl=t.value;w.slRaw=t.value==='S'?'Stedelijk':t.value==='L'?'Landelijk':''}
+  else w[f]=t.value;
+  render();
+  if(f==='jaar'&&FS_URL&&v!=null&&LJ[v]==null)fsLoadLJ(FS_URL).then(render).catch(()=>{});
 });
 function tabI(){
   if(!D.rows.length){$('#ti').innerHTML=emptyMsg;return}
-  const cnt={};D.rows.forEach(r=>r.c.I.forEach(i=>cnt[i.k]=(cnt[i.k]||0)+1));
-  const todo=D.rows.filter(r=>r.c.I.length);
+  const cnt={};visRows().forEach(r=>r.c.I.forEach(i=>cnt[i.k]=(cnt[i.k]||0)+1));
+  const todo=visRows().filter(r=>r.c.I.length);
   const box=(k,t,b)=>`<div><b>${t} <span class="tag ${cnt[k]?'wa':'ok'}">${cnt[k]||0} regels</span></b><span class="note">${b}</span></div>`;
   $('#ti').innerHTML=`<div class="card"><h2>Wat moet er ingevuld worden?</h2>
   <p class="note">De berekening werkt met aannames zolang velden leeg zijn. Vul ze aan in de legger (MudManager) of direct in de tabel bij “Watergangen”; de tool rekent daarna opnieuw. Oranje is een aanname, rood betekent dat er niet gerekend kan worden.</p>
   <div class="how">
-  ${box('sl','Stedelijk of landelijk','Veld <span class="mono">Stedelijk_S_of_Landelijk_L</span>: vul <b>S</b> of <b>L</b>. Dit bepaalt de aanwas-toeslag (S 25%, L 10%) en de eenheidsprijs (stedelijk = moeilijk, landelijk = makkelijk).')}
-  ${box('kl','WBO-klasse','Uit het waterbodemonderzoek (WBO): <b>AW</b>, <b>Wonen</b>, <b>Industrie</b> of <b>NT</b>. Zonder klasse rekent de tool met Industrie. De klasse bepaalt welke prijs per m³ wordt gebruikt.')}
-  ${box('vers','Verspreidbaar','Ja = verspreiden op weiland of kant; Nee = afvoeren naar toepassingslocatie. Alleen relevant voor AW, Wonen en voor landelijk gebied.')}
+  ${box('meth','Bagger tot onderhoudsdiepte of vaste bodem','Bij baggermethode onderhoudsdiepte kiest de tool vaste bodem als die ondieper ligt dan de onderhoudsdiepte: Vaste_bodem_diepte &lt; Onderhoudsdiepte_m, of (als de vaste bodem-diepte niet in de laag staat) Verschil_gemeten_vbdiepte &lt; Verschil_gemeten_onderhdiepte. Dan geldt dikte = Verschil_gemeten_vbdiepte. Controleer deze regels en kies zo nodig handmatig in de kolom “Bagger tot”.')}
+  ${box('kost','Prijs per m³','Zijn <span class="mono">Baggerkwaliteit_landbodem</span> én <span class="mono">Verspreidbaar_NietVerspreidbaar</span> ingevuld, dan geldt: <b>Klasse industrie</b> + Verspreidbaar → stedelijk IND toepassing; + Niet Verspreidbaar → stedelijk AW weilanddepot. <b>Klasse wonen / Altijd of Algemeen toepasbaar</b> + Verspreidbaar → landelijk WON kant; + Niet Verspreidbaar → landelijk WON toepassing. Ontbreekt een van beide (of is de klasse bv. Niet toepasbaar), dan geldt <span class="mono">Stedelijk_S_of_Landelijk_L</span>: landelijk → landelijk WON toepassing, stedelijk → stedelijk IND toepassing.')}
+  ${box('sl','Stedelijk of landelijk','Veld <span class="mono">Stedelijk_S_of_Landelijk_L</span>. Bepaalt de aanwas-toeslag (S 25%, L 10%, leeg 0%) en de prijs als landbodem of verspreidbaarheid leeg is.')}
   ${box('tal','Talud links en rechts','Velden <span class="mono">Legger_talud_L_1_waarde</span> en <span class="mono">_R_</span> als 1:x (bv. 1,5). De tool rekent zoals FME: bodem = breedte − onderhoudsdiepte × (L+R). Is die kleiner dan 0,5 m (of is het talud leeg), dan wordt bodem = breedte ÷ 3 (minimaal 0,5 m) en talud = bodem ÷ onderhoudsdiepte. Controleer dan breedte en talud.')}
-  ${box('jaar','Werkelijk jaar','Het jaar van uitvoering bepaalt de aanwas (dikte nu + jaren × aanwas), de index en de verdeling van vaste posten per jaar.')}
+  ${box('d0','Actuele baggerdikte nu','Volgens de baggermethode uit <span class="mono">Verschil_gemeten_onderhdiepte</span> of <span class="mono">Verschil_gemeten_vbdiepte</span>. Is dat veld leeg, dan geldt Actuele_baggerdikte_in_m of een handmatige waarde.')}
+  ${box('jaar','Werkelijk jaar','Veld <span class="mono">Werkelijke_jaar_van_uitvoering</span>. Het jaar van uitvoering bepaalt de aanwas (dikte nu + jaren × aanwas), de index en de verdeling van vaste posten per jaar.')}
   </div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Per waterweg: wat ontbreekt</h2><button id="bTodo">Exporteer actielijst (CSV)</button></div>
   ${todo.length?`<div class="tw"><table><thead><tr><th>Leggercode</th><th>Project</th><th>Wat te doen</th></tr></thead><tbody>${todo.map(r=>`<tr class="${rowCls(r)}"><td>${esc(r.w.code)}</td><td>${esc(r.w.proj)}</td><td style="white-space:normal">${r.c.I.map(i=>`<div><span class="tag ${SV[i.sv]}">${i.sv==='er'?'blokkeert':'aanname'}</span> ${esc(i.t)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Alle velden zijn ingevuld. Niets te doen.</div>'}</div>`;
   const b=$('#bTodo');if(b)b.onclick=()=>save(csv([['Leggercode','Project','Actie']].concat(todo.flatMap(r=>r.c.I.map(i=>[r.w.code,r.w.proj,i.t])))),'actielijst_watergangen.csv');
 }
-const RH=['Leggercode','Project','Lengte (m)','Breedte (m)','Werkelijk jaar','Dikte nu (m)','Aanwas (m/jr)','Dikte in jaar (m)','Talud L','Talud R','Bodembreedte (m)','Talud aangepast','S/L','WBO klasse','Prijs sleutel','€/m³','Volume (m³)','Kosten bagger incl. staart','Totaal bouw','Onderzoek','Advies/directie','Opdrachtgever (BTW)','Totaal kosten (€)'];
-const rrow=r=>{const{w,c}=r;return[w.code,w.proj,w.len,w.br,w.jaar,w.d0,c.aanw,c.d,c.tl,c.tr,c.bodem,c.tlA,w.sl||'S?',c.cls,c.key||'',c.kost,c.vol,c.bagger,c.bouw,c.onder,c.advies,c.opdr,c.tot]};
+const RH=['Leggercode','Project','Lengte (m)','Bron lengte','Hartlijn zoals FME','Hartlijn echte meters','Lengte_legger_gehele_traject_m1','Breedte (m)','Werkelijke_jaar_van_uitvoering','Bagger tot','Reden bagger tot','Actuele baggerdikte nu (m)','Bron dikte','Aanwas (m/jr)','Dikte in jaar (m)','Legger talud L','Legger talud R','Aangepast talud L','Aangepast talud R','Talud aangepast door FME-regel','Bodembreedte (m)','S/L','Baggerkwaliteit_landbodem','Verspreidbaar_NietVerspreidbaar','Prijsregel FME','Prijs (FME-naam)','€/m³','Volume (m³)','Aantal profielen','Aantal monstervakken','Kosten bagger incl. staart','Totaal bouw','Onderzoek','Advies/directie','Opdrachtgever (BTW)','Totaal kosten (€)'];
+const rrow=r=>{const{w,c}=r;return[w.code,w.proj,w.len,w.len!==w.lenAuto?'handmatig':w.lenSrc,w.lenFme,w.lenTrue,w.lenLeg,w.br,w.jaar,c.methTxt||'',c.methWhy||'',c.d0,c.d0src,c.aanw,c.d,c.tl,c.tr,c.tlA,c.trA,c.talAdj?'ja':'nee',c.bodem,w.slRaw||w.sl||'',w.kll,w.vnv,c.kostVia||'',c.fmeKey||'',c.kost,c.vol,c.prof,c.mv,c.bagger,c.bouw,c.onder,c.advies,c.opdr,c.tot]};
 function tabR(){
   if(!D.rows.length){$('#tr').innerHTML=emptyMsg;return}
-  const rs=D.rows.slice().sort((a,b)=>(a.w.jaar||9999)-(b.w.jaar||9999)||a.w.code.localeCompare(b.w.code));
-  const T=rs.reduce((a,r)=>({v:a.v+(r.c.vol||0),t:a.t+(r.c.tot||0),l:a.l+(r.w.len||0)}),{v:0,t:0,l:0});
-  $('#tr').innerHTML=`<div class="row" style="margin:12px 0 0;justify-content:space-between"><h2 style="margin:0">Rapport alle watergangen (${esc([...SEL].join(', '))})</h2><div class="row noprint"><button class="pri" id="bX1">Excel rapport</button><button id="bC1">CSV</button></div></div>
+  const rs=visRows().sort((a,b)=>(a.w.jaar||9999)-(b.w.jaar||9999)||a.w.code.localeCompare(b.w.code));
+  const T=rs.reduce((a,r)=>({v:a.v+(r.c.vol||0),t:a.t+(r.c.tot||0),l:a.l+(r.w.len||0),p:a.p+(r.c.prof||0),m:a.m+(r.c.mv||0)}),{v:0,t:0,l:0,p:0,m:0});
+  $('#tr').innerHTML=`<div class="row" style="margin:12px 0 0;justify-content:space-between"><h2 style="margin:0">Rapport ${ZOEK.length?'gefilterde':'alle'} watergangen (${esc([...SEL].join(', '))})</h2><div class="row noprint"><button class="pri" id="bX1">Excel rapport</button><button id="bC1">CSV</button></div></div>
   <p class="note noprint">Voor een PDF: gebruik in het artifact-menu Export → PDF.</p>
-  <div class="tw"><table><thead><tr><th>Leggercode</th><th>Jaar</th><th class="n">Lengte m</th><th class="n">Breedte m</th><th class="n">Dikte in jaar m</th><th class="n">Volume m³</th><th>S/L</th><th>Klasse</th><th class="n">€/m³</th><th class="n">Bouw €</th><th class="n">Onderzoek €</th><th class="n">Advies €</th><th class="n">Opdrachtgever €</th><th class="n">Totaal €</th></tr></thead><tbody>${rs.map(r=>{const{w,c}=r;return`<tr><td>${esc(w.code)}</td><td>${w.jaar??'–'}</td><td class="n">${nf(w.len,1)}</td><td class="n">${nf(w.br,2)}</td><td class="n">${nf(c.d,2)}</td><td class="n">${nf(c.vol,1)}</td><td>${w.sl||'S?'}</td><td>${c.cls}</td><td class="n">${nf(c.kost,2)}</td><td class="n">${nf(c.bouw)}</td><td class="n">${nf(c.onder)}</td><td class="n">${nf(c.advies)}</td><td class="n">${nf(c.opdr)}</td><td class="n">${nf(c.tot)}</td></tr>`}).join('')}<tr class="tot"><td>Totaal</td><td></td><td class="n">${nf(T.l,1)}</td><td></td><td></td><td class="n">${nf(T.v,1)}</td><td colspan="6"></td><td class="n">${eur(T.t)}</td></tr></tbody></table></div>`;
+  <div class="tw"><table><thead><tr><th>Leggercode</th><th>Jaar</th><th class="n">Lengte m</th><th class="n">Breedte m</th><th class="n">Dikte nu m</th><th class="n">Dikte in jaar m</th><th class="n">Aangepast talud L / R</th><th class="n">Volume m³</th><th class="n">Profielen</th><th class="n">Monstervakken</th><th>S/L</th><th>Prijs (FME)</th><th class="n">€/m³</th><th class="n">Bouw €</th><th class="n">Onderzoek €</th><th class="n">Advies €</th><th class="n">Opdrachtgever €</th><th class="n">Totaal €</th></tr></thead><tbody>${rs.map(r=>{const{w,c}=r;return`<tr><td>${esc(w.code)}</td><td>${w.jaar??'–'}</td><td class="n">${nf(w.len,1)}</td><td class="n">${nf(w.br,2)}</td><td class="n">${nf(c.d0,2)}</td><td class="n">${nf(c.d,2)}</td><td class="n">${c.tlA!=null?nf(c.tlA,2)+' / '+nf(c.trA,2):'–'}</td><td class="n">${nf(c.vol,1)}</td><td class="n">${nf(c.prof,1)}</td><td class="n">${nf(c.mv,1)}</td><td>${esc(w.slRaw||w.sl||'–')}</td><td>${esc(c.fmeKey||'geen prijs')}</td><td class="n">${nf(c.kost,2)}</td><td class="n">${nf(c.bouw)}</td><td class="n">${nf(c.onder)}</td><td class="n">${nf(c.advies)}</td><td class="n">${nf(c.opdr)}</td><td class="n">${nf(c.tot)}</td></tr>`}).join('')}<tr class="tot"><td>Totaal</td><td></td><td class="n">${nf(T.l,1)}</td><td></td><td></td><td></td><td></td><td class="n">${nf(T.v,1)}</td><td class="n">${nf(T.p,1)}</td><td class="n">${nf(T.m,1)}</td><td colspan="6"></td><td class="n">${eur(T.t)}</td></tr></tbody></table></div>`;
   $('#bX1').onclick=()=>xlsx();$('#bC1').onclick=()=>save(csv([RH].concat(rs.map(rrow))),'rapport_watergangen.csv');
 }
 function tabY(){
   if(!D.ys.length){$('#ty').innerHTML=emptyMsg;return}
   const Y=D.ys,mx=Math.max(...Y.map(y=>y.tot)),W=Math.max(520,Y.length*86),H=240,pl=64,pb=28;
   const seg=(y,i)=>{const bw=44,x=pl+i*((W-pl)/Y.length)+10;let yy=H-pb;
-    return [[y.bouw,'var(--s1)','Bouw'],[y.onder+y.advies,'var(--s2)','Onderzoek en advies'],[y.opdr,'var(--s3)','Opdrachtgever']].map(([v,c,n])=>{const h=v/mx*(H-pb-14);yy-=h;return`<rect x="${x}" y="${yy}" width="${bw}" height="${Math.max(h,0)}" fill="${c}"><title>${y.y} ${n}: ${eur(v)}</title></rect>`}).join('')+`<text x="${x+bw/2}" y="${H-10}" text-anchor="middle">${y.y}</text><text x="${x+bw/2}" y="${yy-4}" text-anchor="middle">${nf(y.tot/1000)}k</text>`};
-  const T=Y.reduce((a,y)=>({n:a.n+y.n,len:a.len+y.len,vol:a.vol+y.vol,bouw:a.bouw+y.bouw,onder:a.onder+y.onder,advies:a.advies+y.advies,opdr:a.opdr+y.opdr,tot:a.tot+y.tot}),{n:0,len:0,vol:0,bouw:0,onder:0,advies:0,opdr:0,tot:0});
+    return [[y.bouw,'var(--s1)','Bouw'],[y.onder+y.advies,'var(--s2)','Onderzoek en advies'],[y.opdr,'var(--s3)','Opdrachtgever'],[y.idx,'var(--wa)','Index op totaal']].map(([v,c,n])=>{const h=v/mx*(H-pb-14);yy-=h;return`<rect x="${x}" y="${yy}" width="${bw}" height="${Math.max(h,0)}" fill="${c}"><title>${y.y} ${n}: ${eur(v)}</title></rect>`}).join('')+`<text x="${x+bw/2}" y="${H-10}" text-anchor="middle">${y.y}</text><text x="${x+bw/2}" y="${yy-4}" text-anchor="middle">${nf(y.tot/1000)}k</text>`};
+  const T=Y.reduce((a,y)=>({n:a.n+y.n,len:a.len+y.len,vol:a.vol+y.vol,prof:a.prof+y.prof,mv:a.mv+y.mv,bouw:a.bouw+y.bouw,onder:a.onder+y.onder,advies:a.advies+y.advies,opdr:a.opdr+y.opdr,idx:a.idx+y.idx,tot:a.tot+y.tot}),{n:0,len:0,vol:0,prof:0,mv:0,bouw:0,onder:0,advies:0,opdr:0,idx:0,tot:0});
   $('#ty').innerHTML=`<div class="row" style="margin-top:12px;justify-content:space-between"><h2 style="margin:0">Kosten per werkelijk jaar</h2><div class="row noprint"><button class="pri" id="bX2">Excel rapport</button><button id="bC2">CSV</button></div></div>
   <div class="card" style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Kosten per jaar, gestapeld">${[0,.5,1].map(f=>`<line x1="${pl}" x2="${W}" y1="${H-pb-f*(H-pb-14)}" y2="${H-pb-f*(H-pb-14)}" stroke="var(--bd)"/><text x="${pl-6}" y="${H-pb-f*(H-pb-14)+4}" text-anchor="end">${nf(mx*f/1000)}k</text>`).join('')}${Y.map(seg).join('')}</svg>
-  <div class="row" style="margin-top:6px"><span class="tag" style="background:var(--s1);color:#0b1120">Bouw</span><span class="tag" style="background:var(--s2);color:#fff">Onderzoek en advies</span><span class="tag" style="background:var(--s3);color:#0b1120">Opdrachtgever (BTW)</span></div></div>
-  <div class="tw"><table><thead><tr><th>Jaar</th><th class="n">Aantal</th><th class="n">Lengte m</th><th class="n">Volume m³</th><th class="n">Bouw €</th><th class="n">Onderzoek €</th><th class="n">Advies €</th><th class="n">Opdrachtgever €</th><th class="n">Totaal €</th></tr></thead><tbody>${Y.map(y=>`<tr><td>${y.y}</td><td class="n">${y.n}</td><td class="n">${nf(y.len)}</td><td class="n">${nf(y.vol)}</td><td class="n">${nf(y.bouw)}</td><td class="n">${nf(y.onder)}</td><td class="n">${nf(y.advies)}</td><td class="n">${nf(y.opdr)}</td><td class="n">${nf(y.tot)}</td></tr>`).join('')}<tr class="tot"><td>Totaal</td><td class="n">${T.n}</td><td class="n">${nf(T.len)}</td><td class="n">${nf(T.vol)}</td><td class="n">${nf(T.bouw)}</td><td class="n">${nf(T.onder)}</td><td class="n">${nf(T.advies)}</td><td class="n">${nf(T.opdr)}</td><td class="n">${nf(T.tot)}</td></tr></tbody></table></div>`;
-  $('#bX2').onclick=()=>xlsx();$('#bC2').onclick=()=>save(csv([['Jaar','Aantal','Lengte (m)','Volume (m3)','Bouw','Onderzoek','Advies','Opdrachtgever','Totaal']].concat(Y.map(y=>[y.y,y.n,y.len,y.vol,y.bouw,y.onder,y.advies,y.opdr,y.tot]))),'kosten_per_jaar.csv');
+  <div class="row" style="margin-top:6px"><span class="tag" style="background:var(--s1);color:#0b1120">Bouw</span><span class="tag" style="background:var(--s2);color:#fff">Onderzoek en advies</span><span class="tag" style="background:var(--s3);color:#0b1120">Opdrachtgever (BTW)</span><span class="tag" style="background:var(--wa);color:#0b1120">Index op totaal</span></div></div>
+  <div class="tw"><table><thead><tr><th>Jaar</th><th class="n">Aantal</th><th class="n">Lengte m</th><th class="n">Volume m³</th><th class="n">Profielen</th><th class="n">Monstervakken</th><th class="n">Bouw €</th><th class="n">Onderzoek €</th><th class="n">Advies €</th><th class="n">Opdrachtgever €</th><th class="n">Index op totaal €</th><th class="n">Totaal €</th></tr></thead><tbody>${Y.map(y=>`<tr><td>${y.y}</td><td class="n">${y.n}</td><td class="n">${nf(y.len)}</td><td class="n">${nf(y.vol)}</td><td class="n">${nf(y.prof,1)}</td><td class="n">${nf(y.mv,1)}</td><td class="n">${nf(y.bouw)}</td><td class="n">${nf(y.onder)}</td><td class="n">${nf(y.advies)}</td><td class="n">${nf(y.opdr)}</td><td class="n">${nf(y.idx)}</td><td class="n">${nf(y.tot)}</td></tr>`).join('')}<tr class="tot"><td>Totaal</td><td class="n">${T.n}</td><td class="n">${nf(T.len)}</td><td class="n">${nf(T.vol)}</td><td class="n">${nf(T.prof,1)}</td><td class="n">${nf(T.mv,1)}</td><td class="n">${nf(T.bouw)}</td><td class="n">${nf(T.onder)}</td><td class="n">${nf(T.advies)}</td><td class="n">${nf(T.opdr)}</td><td class="n">${nf(T.idx)}</td><td class="n">${nf(T.tot)}</td></tr></tbody></table></div>`;
+  $('#bX2').onclick=()=>xlsx();$('#bC2').onclick=()=>save(csv([['Jaar','Aantal','Lengte (m)','Volume (m3)','Profielen','Monstervakken','Bouw','Onderzoek','Advies','Opdrachtgever','Index op totaal','Totaal']].concat(Y.map(y=>[y.y,y.n,y.len,y.vol,y.prof,y.mv,y.bouw,y.onder,y.advies,y.opdr,y.idx,y.tot]))),'kosten_per_jaar.csv');
+}
+/* ---- kostenopbouw per waterweg ---- */
+const KCOL=[
+ ['Leggercode',r=>r.w.code,'t'],['Jaar',r=>r.w.jaar,'t'],['Bagger tot',r=>r.c.methTxt,'t'],['Basisjaar',r=>S().route==='bud'?D.minY:r.c.base,'t'],['Jaren index',r=>r.c.nIdx,'t'],['Indexfactor',r=>r.c.ix,3],['Lengte m',r=>r.w.len,1],
+ ['Volume m³',r=>r.c.vol,2,'b'],['Prijs (FME)',r=>r.c.fmeKey,'t','b'],['€/m³ basis',r=>r.c.kost,2,'b'],['Bagger kaal €',r=>r.c.kaal,0,'b'],['Staartkosten €',r=>r.c.staart,0,'b'],['Onvoorzien bouw €',r=>r.c.onvBouw,0,'b'],['Totaal bouw €',r=>r.c.bouw,0,'b',1],
+ ['Profielen (kaal)',r=>r.c.profKaal,1,'o'],['Aantal profielen',r=>r.c.prof,1,'o',1],['Profielmetingen €',r=>r.c.kProf,0,'o'],['Inventarisatie €',r=>r.c.kInv,0,'o'],
+ ['Monstervakken (kaal)',r=>r.c.mvKaal,1,'o'],['Aantal monstervakken',r=>r.c.mv,1,'o',1],['WBO standaard €',r=>r.c.kWboStd,0,'o'],['WBO PFAS €',r=>r.c.kWboPfas,0,'o'],['Flora/fauna €',r=>r.c.kFF,0,'o'],['Voorber.-Oz.-D&T €',r=>r.c.onderKaal,0,'o'],['Onvoorzien onderzoek €',r=>r.c.onvOnder,0,'o'],['Totaal onderzoek €',r=>r.c.onder,0,'o',1],
+ ['_length.sum m',r=>r.c.lsum,1,'a'],['Aandeel vaste posten',r=>r.c.share,5,'a'],['ROVK-aanbesteding €',r=>r.c.kRovk,0,'a'],['Directie en toezicht €',r=>r.c.kDir,0,'a'],['Onvoorzien advies €',r=>r.c.onvAdv,0,'a'],['Totaal advies €',r=>r.c.advies,0,'a',1],
+ ['BTW (opdrachtgever) €',r=>r.c.opdr,0,'x'],['Subtotaal €',r=>r.c.sub,0,'x'],['Index op totaal €',r=>r.c.idxTot,0,'x'],['Totaal €',r=>r.c.tot,0,'x',1]
+];
+const KSUM=new Set(['Lengte m','Volume m³','Bagger kaal €','Staartkosten €','Onvoorzien bouw €','Totaal bouw €','Profielen (kaal)','Aantal profielen','Profielmetingen €','Inventarisatie €','Monstervakken (kaal)','Aantal monstervakken','WBO standaard €','WBO PFAS €','Flora/fauna €','Voorber.-Oz.-D&T €','Onvoorzien onderzoek €','Totaal onderzoek €','Aandeel vaste posten','ROVK-aanbesteding €','Directie en toezicht €','Onvoorzien advies €','Totaal advies €','BTW (opdrachtgever) €','Subtotaal €','Index op totaal €','Totaal €']);
+const kRows=()=>visRows().filter(r=>!r.c.err&&r.c.tot!=null).sort((a,b)=>a.w.jaar-b.w.jaar||a.w.code.localeCompare(b.w.code));
+function tabK(){
+  if(!D.rows.length){$('#tk').innerHTML=emptyMsg;return}
+  const rs=kRows(),s=S(),bud=s.route==='bud',skip=visRows().length-rs.length,pct=v=>nf(v*100,1)+'%',e2=v=>'€ '+nf(v,2);
+  const G={t:['',7],b:['Bouw (baggeren)',7],o:['Onderzoek en voorbereiding',12],a:['Advies en directie',6],x:['Opdrachtgever en totaal',4]};
+  const sum={};rs.forEach(r=>KCOL.forEach(([h,f])=>{if(KSUM.has(h))sum[h]=(sum[h]||0)+(f(r)||0)}));
+  const cell=(v,d,b)=>d==='t'?`<td>${esc(v??'–')}</td>`:`<td class="n"${b?' style="font-weight:600"':''}>${nf(v,d)}</td>`;
+  const lsTxt=Object.entries(D.LS||{}).map(([pr,o])=>': '+o.parts.map(x=>`${x.J}: ${x.n} × ${nf(x.L,1)} m`).join(' + ')+` = ${nf(o.sum,1)} m${o.parts.some(x=>x.src!=='AGOL-laag')?' (lengte per gepland jaar uit de geladen waterlopen; uit AGOL alleen bij laden via 1b)':''}`).join('; ');
+  const idxTxt=bud?`Indexfactor = 1 + (jaar − eerste jaar ${D.minY}) × ${pct(pg('Indexering'))}. Geldt voor flora/fauna, ROVK en directie; niet voor €/m³, profielen, inventarisatie en WBO.`
+    :`Jaren index f = werkelijk jaar − basisjaar (${s.ref}). Indexfactor = 1 + f × ${pct(pg('Indexering'))} (bij f &lt; 0 deelt FME door 1 + f × ${pct(pg('Indexering'))}). Geldt voor profielmeting, inventarisatie en WBO; niet voor €/m³, flora/fauna, ROVK en directie.`;
+  $('#tk').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Kostenopbouw per waterweg (${bud?'budgetroute':'route werkelijk jaar'})</h2><button id="bCK">CSV</button></div>
+  <div class="how">
+   <div><b>Index</b><span class="note">${idxTxt}</span></div>
+   <div><b>Bouw</b><span class="note">Kaal = volume × €/m³ basis (geen index op €/m³). Bagger incl. staart = kaal × (1 + ${pct(pg('Staartkosten'))}). Totaal bouw = × (1 + ${pct(pg('Onvoorzien'))}) onvoorzien.</span></div>
+   <div><b>Prijs per m³</b><span class="note">Met WBO-gegevens (Baggerkwaliteit_landbodem + Verspreidbaar_NietVerspreidbaar) als die er zijn, anders via Stedelijk_S_of_Landelijk_L. Zie de kolom “Prijs (FME)”.${s.ontv?' Ontvangst/verwerking is opgeteld (staat niet in FME).':''}</span></div>
+   <div><b>Aantal profielen</b><span class="note">Lengte ÷ ${nf(pg('Hart-op-hartafstand profielen'))} m, afgerond op 1 decimaal (AttributeRounder_8), × (1 + ${pct(pg('Extra profielen'))})${s.heel?', naar boven afgerond':''}. Kosten = aantal × ${e2(pg('Profielmetingen'))}${bud?'':' × indexfactor'}.</span></div>
+   <div><b>Aantal monstervakken</b><span class="note">Lengte ÷ ${nf(pg('Gemiddelde monstervaklengte'))} m, afgerond op 1 decimaal, × (1 + ${pct(pg('Extra monstervakken'))})${s.heel?', naar boven afgerond':''}. WBO = aantal × (${e2(pg('Waterbodemonderzoek standaard'))} standaard + ${e2(pg('Waterbodemonderzoek PFAS'))} PFAS)${bud?'':' × indexfactor'}.</span></div>
+   <div><b>Inventarisatie</b><span class="note">Lengte × ${e2(pg('Inventarisatie'))}/m¹${bud?'':' × indexfactor'}.</span></div>
+   <div><b>Aandeel vaste posten</b><span class="note">Aandeel = _length × ${s.jf} ÷ _length.sum. _length.sum: ${bud?'totale lengte van de waterlopen in dat jaar.':`FME-som over de gelezen waterlopen${lsTxt}.`}</span></div>
+   <div><b>Voorber.-Oz.-D&amp;T</b><span class="note">= Kosten inventarisatie + Kosten profielen + Wboz PFAS + Wboz standaard + (_length × (${s.jf} × F&amp;F onderzoek ${e2(pg('Flora- en faunaonderzoek'))} ÷ _length.sum)). Totaal onderzoek = Voorber.-Oz.-D&amp;T × Onvoorzien (${nf(1+pg('Onvoorzien'),3)}).</span></div>
+   <div><b>advis_kosten</b><span class="note">= Onvoorzien (${nf(1+pg('Onvoorzien'),3)}) × ((_length × ${s.jf} × (ROVK ${e2(pg('ROVK-aanbesteding'))} ÷ _length.sum)) + (_length × ${s.jf} × (Directie ${e2(pg('Directievoering en toezicht'))} ÷ _length.sum))).</span></div>
+   <div><b>kost opdrachtgever</b><span class="note">= Totaal_bouw × VAT. VAT = ${nf(pg('VAT'),3)} (${pct(pg('VAT'))}; bron: ${esc((P.find(x=>x.om==='VAT')||{}).note||'standaard / Excel')}).</span></div>
+   <div><b>Totaal m3</b><span class="note">= Totaal_bouw + Totaal onderzoek + advis_kosten + kost opdrachtgever${bud?'.':` , × (1 + Indexering ${pct(pg('Indexering'))}).`}</span></div>
+  </div>
+  ${skip?`<p class="note" style="margin-top:8px;color:var(--wa)">${skip} watergang(en) zonder berekening (rode regels bij Watergangen) staan niet in deze tabel.</p>`:''}</div>
+  <div class="tw"><table><thead><tr>${Object.values(G).map(([n,k])=>`<th colspan="${k}" style="text-align:center;border-left:1px solid var(--bd)">${n}</th>`).join('')}</tr>
+  <tr>${KCOL.map(([h,,d])=>`<th class="${d==='t'?'':'n'}" style="top:27px">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+  ${rs.map(r=>`<tr>${KCOL.map(([,f,d,,b])=>cell(f(r),d,b)).join('')}</tr>`).join('')}
+  <tr class="tot">${KCOL.map(([h,,d],i)=>i===0?'<td>Totaal</td>':KSUM.has(h)?`<td class="n">${nf(sum[h],d)}</td>`:'<td></td>').join('')}</tr></tbody></table></div>`;
+  $('#bCK').onclick=()=>save(csv([KCOL.map(k=>k[0])].concat(rs.map(r=>KCOL.map(k=>k[1](r))))),'kostenopbouw_watergangen.csv');
 }
 function tabM(){
+  const bud=S().route==='bud';
   $('#tm').innerHTML=`<div class="card"><h2>Zo rekent de tool (overgenomen uit FME)</h2><div class="how">
   <div><b>Aanwas</b><span class="note">Staat er aanwas in het bestand, dan geldt die. Anders per breedteklasse: ≤3 m 0,03 · 3–6 m 0,025 · 6–10 m 0,02 · 10–20 m 0,015 · ≥20 m 0,01 m/jaar, met de S/L-correctie uit FME.</span></div>
-  <div><b>Dikte in uitvoeringsjaar</b><span class="note">Dikte nu + (werkelijk jaar − meetjaar) × aanwas.</span></div>
-  <div><b>Bodembreedte en talud</b><span class="note">Bodem = breedte − onderhoudsdiepte × (talud L + R). Is dat kleiner dan 0,5 m, of ontbreekt het talud: bodem = breedte ÷ 3 (minimaal 0,5 m) en talud = bodem ÷ onderhoudsdiepte. Er is geen standaardtalud.</span></div>
+  <div><b>Lengte</b><span class="note">Zoals FME: hartlijn gemeten in het coördinatenstelsel van de AGOL-laag (FME LengthCalculator zonder Reprojector; in Web Mercator ≈ 1,6 × echte meters). Met instelling “Echte meters” wordt omgerekend. De hartlijn komt uit de hartlijn-laag (opgeteld per Leggercode) of afgeleid uit het watervlak als L = (P + √(P² − 16A)) ÷ 4, de lengte van een rechthoek met dezelfde omtrek P en oppervlakte A. Zonder geometrie: Lengte_legger_gehele_traject_m1. Handmatig aan te passen.</span></div>
+  <div><b>Actuele baggerdikte nu</b><span class="note">Zoals FME: bij baggermethode onderhoudsdiepte = Verschil_gemeten_onderhdiepte, bij vaste bodem = Verschil_gemeten_vbdiepte. Is dat veld leeg, dan Actuele_baggerdikte_in_m. Handmatig aan te passen.</span></div>
+  <div><b>Dikte in uitvoeringsjaar</b><span class="note">Actuele baggerdikte nu + (Werkelijke_jaar_van_uitvoering − basisjaar) × aanwas. Het basisjaar komt altijd uit de instelling.</span></div>
+  <div><b>Bodembreedte en aangepast talud</b><span class="note">Bodem = breedte − onderhoudsdiepte × (legger talud L + R). Is dat ≥ 0,5 m, dan aangepast talud = legger talud. Is dat kleiner dan 0,5 m, of ontbreekt het legger talud: bodem = breedte ÷ 3 (minimaal 0,5 m) en aangepast talud L = R = bodem ÷ onderhoudsdiepte. Er is geen standaardtalud.</span></div>
   <div><b>Volume</b><span class="note">| dikte × lengte × (0,5 × dikte × (talud L + R) + bodembreedte) |</span></div>
-  <div><b>Bouwkosten</b><span class="note">Volume × €/m³ × (1 + staartkosten) × (1 + onvoorzien). BTW (opdrachtgever) = bouwkosten × VAT.</span></div>
-  <div><b>Voorbereiding</b><span class="note">Profielen, inventarisatie (beide × index: 1 + (jaar − eerste jaar) × indexering), WBO standaard + PFAS, flora/fauna. Dit alles × (1 + onvoorzien).</span></div>
-  <div><b>Advies en directie</b><span class="note">(ROVK + directievoering) × jaarfactor × lengte ÷ totale lengte van dat jaar, × (1 + onvoorzien). Flora/fauna volgt dezelfde jaarfactor en verdeling.</span></div>
+  <div><b>Kosten</b><span class="note">Zie tab Kostenopbouw: daar staan alle formules met de huidige prijzen en elke tussenstap per waterweg. Actieve route: ${bud?'budgetverdeling per jaar':'werkelijk jaar'}.</span></div>
   </div></div>`;
 }
 
@@ -505,15 +821,180 @@ async function save(data,filename){
   }catch(e){if(e&&e.code!=='declined')msg2('Opslaan mislukt: '+(e.message||e.code))}
 }
 function msg2(t){const k=$('#kpis');k.insertAdjacentHTML('afterend',`<p class="note noprint" style="margin-top:8px;color:var(--er)">${esc(t)}</p>`)}
-function xlsx(){
-  const rs=D.rows.slice().sort((a,b)=>(a.w.jaar||9999)-(b.w.jaar||9999));
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([RH].concat(rs.map(rrow))),'Watergangen');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Jaar','Aantal','Lengte (m)','Volume (m3)','Bouw','Onderzoek','Advies','Opdrachtgever','Totaal']].concat(D.ys.map(y=>[y.y,y.n,y.len,y.vol,y.bouw,y.onder,y.advies,y.opdr,y.tot]))),'Kosten per jaar');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Categorie','Omschrijving','Eenheid','Waarde']].concat(P.map(p=>[p.cat,p.om,p.eh,p.w]))),'Gebruikte prijzen');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Leggercode','Project','Actie']].concat(rs.flatMap(r=>r.c.I.map(i=>[r.w.code,r.w.proj,i.t])))),'Actielijst');
-  save(new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),'baggerplan_rapport.xlsx');
+/* ==== rapportage: Excel en Word met alle tabs ==== */
+const fileSafe=s=>String(s||'').replace(/[^A-Za-z0-9 ._-]+/g,'_').replace(/_+/g,'_').slice(0,60);
+const projTxt=()=>[...SEL].join(', ')||'(geen project)';
+const today=()=>new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
+const sortRows=rs=>rs.slice().sort((a,b)=>(a.w.jaar||9999)-(b.w.jaar||9999)||a.w.code.localeCompare(b.w.code));
+const statusTxt=c=>c.I.length?c.I.map(i=>(i.sv==='er'?'blokkeert: ':'aanname: ')+({len:'lengte',br:'breedte',jaar:'jaar',d0:'dikte',sl:'S/L',kl:'WBO',vers:'verspr.',tal:'talud',od:'diepte',kost:'prijs',meth:'bagger tot'}[i.k]||i.k)).join('; '):'ok';
+/* tekst van de uitlegkaarten uit de tabs Kostenopbouw en Methode (zelfde tekst als op het scherm) */
+const howItems=sel=>[...document.querySelectorAll(sel+' .how > div')].map(d=>[d.querySelector('b')?.textContent.trim()||'',d.querySelector('.note')?.textContent.replace(/\s+/g,' ').trim()||'']);
+function rptSettings(){
+  const s=S();
+  return[
+   ['Project(en)',projTxt()],['Datum rapport',today()],['Bron',FS_URL?'ArcGIS Online: '+FS_URL:(FILE||'–')],
+   ['Basisjaar',s.ref],['Kostenroute',s.route==='bud'?'Budgetverdeling per jaar':'Werkelijk jaar'],['Baggermethode',s.mode==='vb'?'Vaste bodem':'Onderhoudsdiepte (vaste bodem als die ondieper ligt)'],
+   ['Lengte',$('#sLen').value==='m'?'Echte meters':'Zoals FME (coördinaten van de laag)'+(FS_WKID?' – EPSG:'+FS_WKID:'')],
+   ['Jaarfactor posten',s.jf],['Terugval overdiepte (m)',s.over],['Ontvangst/verwerking opgeteld',s.ontv?'ja':'nee'],['Aantallen naar boven afgerond',s.heel?'ja':'nee']];
 }
+function rptKpis(){
+  const R=D.rows,tot=R.reduce((a,r)=>({v:a.v+(r.c.vol||0),k:a.k+(r.c.tot||0),l:a.l+(r.w.len||0)}),{v:0,k:0,l:0});
+  return[['Watergangen',R.length,'n0'],['Met kosten berekend',R.filter(r=>!r.c.err&&r.c.tot!=null).length,'n0'],['Met actie nodig',R.filter(r=>r.c.I.length).length,'n0'],
+   ['Totale lengte (m)',tot.l,'n1'],['Baggervolume (m³)',tot.v,'n1'],['Totale kosten (€)',tot.k,'e0']];
+}
+/* kolomdefinities per tab: [kop, waarde(r), formaat] ; formaat: t tekst, n0/n1/n2/n3 getal, e0/e2 euro */
+const COLS_W=[
+ ['Leggercode',r=>r.w.code,'t'],['Project',r=>r.w.proj,'t'],['Lengte (m)',r=>r.w.len,'n1'],['Bron lengte',r=>r.w.len!==r.w.lenAuto?'handmatig':r.w.lenSrc,'t'],
+ ['Hartlijn FME (m)',r=>r.w.lenFme,'n1'],['Hartlijn echt (m)',r=>r.w.lenTrue,'n1'],['Lengte legger (m)',r=>r.w.lenLeg,'n1'],['Breedte (m)',r=>r.w.br,'n2'],
+ ['Jaar',r=>r.w.jaar,'t'],['Bagger tot',r=>r.c.methTxt,'t'],['Reden bagger tot',r=>r.c.methWhy,'t'],['Actuele baggerdikte nu (m)',r=>r.c.d0,'n2'],['Bron dikte',r=>r.c.d0src,'t'],
+ ['Aanwas (m/jr)',r=>r.c.aanw,'n3'],['Dikte in jaar (m)',r=>r.c.d,'n2'],['Legger talud L',r=>r.w.tl,'n2'],['Legger talud R',r=>r.w.tr,'n2'],
+ ['Aangepast talud L',r=>r.c.tlA,'n2'],['Aangepast talud R',r=>r.c.trA,'n2'],['Talud aangepast (FME-regel)',r=>r.c.talAdj?'ja':'nee','t'],['Bodembreedte (m)',r=>r.c.bodem,'n2'],
+ ['Stedelijk/Landelijk',r=>r.w.slRaw||r.w.sl,'t'],['Baggerkwaliteit landbodem',r=>r.w.kll,'t'],['Verspreidbaar',r=>r.w.vnv,'t'],
+ ['Volume (m³)',r=>r.c.vol,'n2'],['Prijs',r=>r.c.fmeKey||'geen prijs','t'],['Prijsregel',r=>r.c.kostVia,'t'],['€/m³',r=>r.c.kost,'e2'],['Totaal (€)',r=>r.c.tot,'e0'],['Status',r=>statusTxt(r.c),'t']];
+const COLS_R=[
+ ['Leggercode',r=>r.w.code,'t'],['Jaar',r=>r.w.jaar,'t'],['Lengte (m)',r=>r.w.len,'n1'],['Breedte (m)',r=>r.w.br,'n2'],['Dikte nu (m)',r=>r.c.d0,'n2'],['Dikte in jaar (m)',r=>r.c.d,'n2'],
+ ['Aangepast talud L',r=>r.c.tlA,'n2'],['Aangepast talud R',r=>r.c.trA,'n2'],['Volume (m³)',r=>r.c.vol,'n1'],['Profielen',r=>r.c.prof,'n1'],['Monstervakken',r=>r.c.mv,'n1'],
+ ['S/L',r=>r.w.slRaw||r.w.sl,'t'],['Prijs',r=>r.c.fmeKey||'geen prijs','t'],['€/m³',r=>r.c.kost,'e2'],['Bouw (€)',r=>r.c.bouw,'e0'],['Onderzoek (€)',r=>r.c.onder,'e0'],
+ ['Advies (€)',r=>r.c.advies,'e0'],['Opdrachtgever BTW (€)',r=>r.c.opdr,'e0'],['Totaal (€)',r=>r.c.tot,'e0']];
+const SUM_R=new Set(['Lengte (m)','Volume (m³)','Profielen','Monstervakken','Bouw (€)','Onderzoek (€)','Advies (€)','Opdrachtgever BTW (€)','Totaal (€)']);
+const COLS_Y=[['Jaar',y=>y.y,'t'],['Aantal',y=>y.n,'n0'],['Lengte (m)',y=>y.len,'n0'],['Volume (m³)',y=>y.vol,'n0'],['Profielen',y=>y.prof,'n1'],['Monstervakken',y=>y.mv,'n1'],
+ ['Bouw (€)',y=>y.bouw,'e0'],['Onderzoek (€)',y=>y.onder,'e0'],['Advies (€)',y=>y.advies,'e0'],['Opdrachtgever (€)',y=>y.opdr,'e0'],['Index op totaal (€)',y=>y.idx,'e0'],['Totaal (€)',y=>y.tot,'e0']];
+/* Kostenopbouw uit KCOL (zelfde kolommen als de tab) */
+const kFmt=(h,d)=>d==='t'?'t':/€/.test(h)&&!/€\/m³/.test(h)?'e0':/€\/m³/.test(h)?'e2':d===0?'n0':'n'+Math.min(d,3);
+const COLS_K=KCOL.map(([h,f,d])=>[h,f,kFmt(h,d)]);
+
+/* ---------- Excel ---------- */
+const XF={n0:'#,##0',n1:'#,##0.0',n2:'#,##0.00',n3:'0.000',e0:'"€" #,##0',e2:'"€" #,##0.00'};
+function xSheet(cols,data,totals){
+  const aoa=[cols.map(c=>c[0])].concat(data.map(r=>cols.map(c=>{const v=c[1](r);return v==null||(typeof v==='number'&&!isFinite(v))?null:v})));
+  if(totals)aoa.push(cols.map((c,i)=>i===0?'Totaal':totals.has(c[0])?data.reduce((a,r)=>a+(+c[1](r)||0),0):null));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  cols.forEach((c,ci)=>{if(c[2]==='t')return;for(let ri=1;ri<aoa.length;ri++){const cell=ws[XLSX.utils.encode_cell({r:ri,c:ci})];if(cell&&cell.t==='n')cell.z=XF[c[2]]}});
+  ws['!cols']=cols.map((c,ci)=>({wch:Math.min(48,Math.max(c[0].length+2,...aoa.slice(1,200).map(r=>String(r[ci]??'').length+2)))}));
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(1,data.length),c:cols.length-1}})};
+  return ws;
+}
+function xlsx(){
+  if(!D||!D.rows.length){msg2('Laad eerst waterlopen.');return}
+  const wb=XLSX.utils.book_new(),rs=sortRows(D.rows),ok=rs.filter(r=>!r.c.err&&r.c.tot!=null);
+  // Samenvatting
+  const sum=[['Baggerplan rapport'],[],['Instellingen'],...rptSettings(),[],['Resultaten'],...rptKpis().map(k=>[k[0],k[1]])];
+  const ws0=XLSX.utils.aoa_to_sheet(sum);ws0['!cols']=[{wch:32},{wch:70}];
+  rptKpis().forEach((k,i)=>{const cell=ws0[XLSX.utils.encode_cell({r:sum.length-6+i,c:1})];if(cell)cell.z=XF[k[2]]});
+  XLSX.utils.book_append_sheet(wb,ws0,'Samenvatting');
+  XLSX.utils.book_append_sheet(wb,xSheet(COLS_W,rs),'2 Watergangen');
+  const act=rs.flatMap(r=>r.c.I.map(i=>({code:r.w.code,proj:r.w.proj,sv:i.sv==='er'?'blokkeert':'aanname',t:i.t})));
+  XLSX.utils.book_append_sheet(wb,xSheet([['Leggercode',a=>a.code,'t'],['Project',a=>a.proj,'t'],['Ernst',a=>a.sv,'t'],['Wat te doen',a=>a.t,'t']],act),'3 Instructies');
+  XLSX.utils.book_append_sheet(wb,xSheet(COLS_R,rs,SUM_R),'4 Rapport');
+  XLSX.utils.book_append_sheet(wb,xSheet(COLS_Y,D.ys,new Set(COLS_Y.slice(1).map(c=>c[0]))),'5 Kosten per jaar');
+  XLSX.utils.book_append_sheet(wb,xSheet(COLS_K,ok,KSUM),'6 Kostenopbouw');
+  const meth=[['Onderdeel','Berekening'],['KOSTENOPBOUW',''],...howItems('#tk'),['',''],['METHODE',''],...howItems('#tm')];
+  const wsm=XLSX.utils.aoa_to_sheet(meth);wsm['!cols']=[{wch:30},{wch:140}];XLSX.utils.book_append_sheet(wb,wsm,'Methode');
+  XLSX.utils.book_append_sheet(wb,xSheet([['Categorie',p=>p.cat,'t'],['Omschrijving',p=>p.om,'t'],['Eenheid',p=>p.eh,'t'],['Waarde',p=>p.w,'n3'],['Bron / opmerking',p=>p.note,'t']],P),'Prijzen');
+  save(new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),'baggerplan_rapport_'+fileSafe(projTxt())+'.xlsx');
+}
+
+/* ---------- Word ---------- */
+let DOCX_LOADING=null;
+function loadDocx(){
+  if(window.docx)return Promise.resolve(window.docx);
+  return DOCX_LOADING||(DOCX_LOADING=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.js';
+    s.onload=()=>window.docx?res(window.docx):rej(new Error('docx-bibliotheek niet geladen'));s.onerror=()=>{DOCX_LOADING=null;rej(new Error('docx-bibliotheek kon niet worden geladen (geen verbinding met cdn.jsdelivr.net)'))};document.head.appendChild(s)}));
+}
+const fmtV=(v,f)=>v==null||v===''||(typeof v==='number'&&!isFinite(v))?'–':f==='t'?String(v):f==='e0'?'€ '+nf(v,0):f==='e2'?'€ '+nf(v,2):nf(v,+f.slice(1));
+/* staafdiagram kosten per jaar als PNG (canvas) */
+function chartPng(){
+  const Y=D.ys;if(!Y.length)return null;
+  const W=1400,H=560,pl=110,pb=60,pt=90,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');if(!g)return null;
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);const mx=Math.max(...Y.map(y=>y.tot))||1,ch=H-pb-pt;
+  g.font='20px Arial';g.fillStyle='#444';g.strokeStyle='#ddd';g.textAlign='right';
+  for(const f of [0,.25,.5,.75,1]){const y=H-pb-f*ch;g.beginPath();g.moveTo(pl,y);g.lineTo(W-20,y);g.stroke();g.fillText('€ '+nf(mx*f/1000)+'k',pl-10,y+6)}
+  const segs=[['bouw','#D9A400','Bouw'],['oa','#3B6FD4','Onderzoek en advies'],['opdr','#0D9268','Opdrachtgever (BTW)'],['idx','#B4620A','Index op totaal']];
+  const slot=(W-pl-20)/Y.length,bw=Math.min(90,slot*.6);
+  Y.forEach((y,i)=>{const x=pl+i*slot+(slot-bw)/2;let yy=H-pb;const v={bouw:y.bouw,oa:y.onder+y.advies,opdr:y.opdr,idx:y.idx||0};
+    segs.forEach(([k,c])=>{const h=v[k]/mx*ch;g.fillStyle=c;g.fillRect(x,yy-h,bw,h);yy-=h});
+    g.fillStyle='#222';g.textAlign='center';g.fillText(String(y.y),x+bw/2,H-pb+28);g.fillText('€ '+nf(y.tot/1000)+'k',x+bw/2,yy-8)});
+  let lx=pl;g.textAlign='left';segs.forEach(([,c,n])=>{g.fillStyle=c;g.fillRect(lx,8,18,18);g.fillStyle='#222';g.fillText(n,lx+26,24);lx+=g.measureText(n).width+60});
+  const b=atob(cv.toDataURL('image/png').split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;
+}
+async function wordReport(){
+  if(!D||!D.rows.length){msg2('Laad eerst waterlopen.');return}
+  const btn=$('#bWord'),old=btn.textContent;btn.textContent='Word-rapport maken…';btn.disabled=true;
+  try{
+    const X=await loadDocx();
+    const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,HeadingLevel,PageOrientation,ShadingType,BorderStyle,ImageRun,Header,Footer,PageNumber,PageBreak}=X;
+    const PW=16838,PH=11906,M=720,TW=PW-2*M; // A4 liggend, marges 0,5"
+    const rs=sortRows(D.rows),ok=rs.filter(r=>!r.c.err&&r.c.tot!=null);
+    const border={style:BorderStyle.SINGLE,size:4,color:'BFC7D5'},borders={top:border,bottom:border,left:border,right:border};
+    const P_=(t,o={})=>new Paragraph({spacing:{after:o.after??80},alignment:o.align,children:[new TextRun({text:String(t??''),bold:o.bold,size:o.size,color:o.color,italics:o.it})]});
+    const H1=t=>new Paragraph({heading:HeadingLevel.HEADING_1,children:[new TextRun(t)]});
+    const H2=t=>new Paragraph({heading:HeadingLevel.HEADING_2,children:[new TextRun(t)]});
+    /* tabel met DXA-breedtes; rel = relatieve kolombreedtes */
+    function tbl(cols,data,{rel,size=14,totals}={}){
+      const r0=rel||cols.map(c=>{if(c[2]!=='t')return 1.15;const L=Math.max(c[0].length*0.8,...data.slice(0,60).map(r=>String(c[1](r)??'').length));return Math.min(4.5,Math.max(1.1,L/11))}),sum=r0.reduce((a,b)=>a+b,0);
+      const w=r0.map(x=>Math.floor(x/sum*TW));w[w.length-1]+=TW-w.reduce((a,b)=>a+b,0);
+      const cell=(txt,i,o={})=>new TableCell({borders,width:{size:w[i],type:WidthType.DXA},margins:{top:30,bottom:30,left:60,right:60},
+        shading:o.fill?{fill:o.fill,type:ShadingType.CLEAR,color:'auto'}:undefined,
+        children:[new Paragraph({alignment:o.right?AlignmentType.RIGHT:AlignmentType.LEFT,children:[new TextRun({text:String(txt),bold:o.bold,size,color:o.color})]})]});
+      const head=new TableRow({tableHeader:true,children:cols.map((c,i)=>cell(c[0],i,{bold:true,fill:'1F2A44',color:'FFFFFF',right:c[2]!=='t'}))});
+      const body=data.map((r,ri)=>new TableRow({cantSplit:true,children:cols.map((c,i)=>cell(fmtV(c[1](r),c[2]),i,{right:c[2]!=='t',fill:ri%2?'F3F5F9':undefined}))}));
+      if(totals)body.push(new TableRow({children:cols.map((c,i)=>cell(i===0?'Totaal':totals.has(c[0])?fmtV(data.reduce((a,r)=>a+(+c[1](r)||0),0),c[2]):'',i,{bold:true,right:c[2]!=='t',fill:'E4E9F2'}))}));
+      return new Table({width:{size:TW,type:WidthType.DXA},columnWidths:w,rows:[head,...body]});
+    }
+    const kv=(rows,rel=[1,3])=>tbl([['Onderdeel',r=>r[0],'t'],['Waarde',r=>r[1],'t']],rows,{rel,size:18});
+    const howList=items=>items.flatMap(([b,t])=>[new Paragraph({spacing:{before:120,after:40},keepNext:true,children:[new TextRun({text:b,bold:true,size:20})]}),P_(t,{size:19})]);
+    const pick=(cols,names)=>names.map(n=>cols.find(c=>c[0]===n)).filter(Boolean);
+    const K=n=>COLS_K.filter(c=>n.includes(c[0]));
+    const act=rs.flatMap(r=>r.c.I.map(i=>({code:r.w.code,sv:i.sv==='er'?'blokkeert':'aanname',t:i.t})));
+    const png=chartPng();
+    const children=[
+      new Paragraph({heading:HeadingLevel.TITLE,children:[new TextRun('Baggerplan rapport')]}),
+      P_('Project: '+projTxt(),{size:24,bold:true}),P_('Datum: '+today(),{size:20,color:'555555'}),
+      new Paragraph({spacing:{after:120},border:{bottom:{style:BorderStyle.SINGLE,size:8,color:'D9A400',space:4}},children:[]}),
+      H1('Samenvatting'),H2('Resultaten'),kv(rptKpis().map(k=>[k[0],fmtV(k[1],k[2])])),
+      H2('Instellingen'),kv(rptSettings()),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('1. Watergangen'),P_('Alle watergangen in het gekozen project met lengte, dikte, talud, prijs en volume. Het volledige overzicht met alle kolommen staat in het Excel-rapport.',{size:19}),
+      H2('Lengte, dikte en bagger tot'),tbl(pick(COLS_W,['Leggercode','Lengte (m)','Hartlijn FME (m)','Hartlijn echt (m)','Lengte legger (m)','Breedte (m)','Jaar','Bagger tot','Actuele baggerdikte nu (m)','Bron dikte','Aanwas (m/jr)','Dikte in jaar (m)']),rs),
+      H2('Talud, prijs en volume'),tbl(pick(COLS_W,['Leggercode','Legger talud L','Legger talud R','Aangepast talud L','Aangepast talud R','Bodembreedte (m)','Stedelijk/Landelijk','Baggerkwaliteit landbodem','Verspreidbaar','Prijs','€/m³','Volume (m³)','Totaal (€)']),rs),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('2. Instructies'),P_(act.length?`${act.length} acties bij ${rs.filter(r=>r.c.I.length).length} watergangen. “Blokkeert” betekent dat er niet gerekend kan worden; “aanname” betekent dat de tool met een aanname rekent.`:'Alle velden zijn ingevuld. Niets te doen.',{size:19}),
+      ...(act.length?[tbl([['Leggercode',a=>a.code,'t'],['Ernst',a=>a.sv,'t'],['Wat te doen',a=>a.t,'t']],act,{rel:[1.2,1,8],size:16})]:[]),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('3. Rapport watergangen'),tbl(COLS_R,rs,{totals:SUM_R,size:13}),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('4. Kosten per jaar'),
+      ...(png?[new Paragraph({alignment:AlignmentType.CENTER,children:[new ImageRun({type:'png',data:png,transformation:{width:900,height:360}})]})]:[]),
+      tbl(COLS_Y,D.ys,{totals:new Set(COLS_Y.slice(1).map(c=>c[0])),size:16}),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('5. Kostenopbouw'),P_(`Per waterweg, ${S().route==='bud'?'budgetroute':'route werkelijk jaar'}. ${rs.length-ok.length?(rs.length-ok.length)+' watergang(en) zonder berekening staan niet in deze tabellen.':''}`,{size:19}),
+      H2('Bouw (baggeren)'),tbl(K(['Leggercode','Jaar','Bagger tot','Indexfactor','Lengte m','Volume m³','Prijs (FME)','€/m³ basis','Bagger kaal €','Staartkosten €','Onvoorzien bouw €','Totaal bouw €']),ok,{totals:KSUM,size:13}),
+      H2('Onderzoek en voorbereiding'),tbl(K(['Leggercode','Profielen (kaal)','Aantal profielen','Profielmetingen €','Inventarisatie €','Monstervakken (kaal)','Aantal monstervakken','WBO standaard €','WBO PFAS €','Flora/fauna €','Voorber.-Oz.-D&T €','Onvoorzien onderzoek €','Totaal onderzoek €']),ok,{totals:KSUM,size:13}),
+      H2('Advies, opdrachtgever en totaal'),tbl(K(['Leggercode','_length.sum m','Aandeel vaste posten','ROVK-aanbesteding €','Directie en toezicht €','Onvoorzien advies €','Totaal advies €','BTW (opdrachtgever) €','Subtotaal €','Index op totaal €','Totaal €']),ok,{totals:KSUM,size:13}),
+      H2('Formules'),...howList(howItems('#tk')),
+      new Paragraph({children:[new PageBreak()]}),
+      H1('6. Methode'),...howList(howItems('#tm')),
+      H2('Gebruikte prijzen en parameters'),tbl([['Categorie',p=>p.cat,'t'],['Omschrijving',p=>p.om,'t'],['Eenheid',p=>p.eh,'t'],['Waarde',p=>p.w,'n3'],['Bron / opmerking',p=>p.note,'t']],P,{rel:[1.6,3.4,1,1,2.4],size:16})
+    ];
+    const font='Arial';
+    const doc=new Document({creator:'Baggerplan Tool',title:'Baggerplan rapport '+projTxt(),
+      styles:{default:{document:{run:{font,size:20}}},
+        paragraphStyles:[
+          {id:'Title',name:'Title',basedOn:'Normal',run:{font,size:44,bold:true,color:'1F2A44'},paragraph:{spacing:{before:0,after:120}}},
+          {id:'Heading1',name:'Heading 1',basedOn:'Normal',next:'Normal',quickFormat:true,run:{font,size:30,bold:true,color:'1F2A44'},paragraph:{spacing:{before:240,after:120},keepNext:true,outlineLevel:0}},
+          {id:'Heading2',name:'Heading 2',basedOn:'Normal',next:'Normal',quickFormat:true,run:{font,size:24,bold:true,color:'3B4A6B'},paragraph:{spacing:{before:200,after:80},keepNext:true,outlineLevel:1}}]},
+      sections:[{properties:{page:{size:{width:11906,height:16838,orientation:PageOrientation.LANDSCAPE},margin:{top:M,bottom:M,left:M,right:M}}},
+        headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:'Baggerplan rapport – '+projTxt(),size:16,color:'777777'})]})]})},
+        footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:['Pagina ',PageNumber.CURRENT,' van ',PageNumber.TOTAL_PAGES],size:16,color:'777777'})]})]})},
+        children}]});
+    const blob=await Packer.toBlob(doc);
+    await save(new Uint8Array(await blob.arrayBuffer()),'baggerplan_rapport_'+fileSafe(projTxt())+'.docx');
+  }catch(e){msg2('Word-rapport maken mislukt: '+(e.message||e))}
+  finally{btn.textContent=old;btn.disabled=false}
+}
+$('#bXlsAll').onclick=()=>xlsx();
+$('#bWord').onclick=()=>wordReport();
+
 render();
 </script>
 </body>
